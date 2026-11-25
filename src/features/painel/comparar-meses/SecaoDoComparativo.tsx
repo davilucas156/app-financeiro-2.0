@@ -10,6 +10,12 @@ import {
   maiorValorDaTela,
 } from "./escalaDasBarras";
 import { estiloDoPote } from "@/features/aparencia/tema/estiloDoPote";
+import { hrefDoMesNoPote } from "@/features/painel/navegar-entre-meses/hrefs";
+import {
+  AjusteEmVariosMeses,
+  type CategoriaParaAjustar,
+} from "@/features/painel/ajustar-varios-meses/AjusteEmVariosMeses";
+import type { CategoriaEscolhivel } from "@/features/classificacao/revisar-lancamento/categorias";
 import type {
   Comparativo,
   LinhaDoComparativo,
@@ -42,7 +48,13 @@ export function SecaoDoComparativo({
   comparativo,
   potes,
   mesDeReferencia,
+  categoriasParaAjustar,
+  destinos,
 }: {
+  /** Por `id` de pote: as categorias com lançamento no ano (spec 18). */
+  categoriasParaAjustar: Record<string, CategoriaParaAjustar[]>;
+  /** Todas as categorias da conta — o destino de "mover". */
+  destinos: CategoriaEscolhivel[];
   comparativo: Comparativo;
   /** Nome, emoji e cor de cada pote, na ordem do painel. */
   potes: PoteDoComparativo[];
@@ -84,13 +96,18 @@ export function SecaoDoComparativo({
                 <Diferenca linha={linha} />
               </div>
 
-              <div className="mt-3 space-y-1.5">
+              {/*
+                Sem `space-y`: quem separa as linhas agora é o fio de cada uma
+                (spec 18, A1). Espaço em branco entre barras finas era o único
+                separador, e com nove meses o olho não tinha onde parar.
+              */}
+              <div className="mt-3">
                 {linha.serie.map((valor) => (
                   <BarraDoMes
                     key={valor.mes}
                     valor={valor}
                     teto={teto}
-                    cor={pote.cor}
+                    pote={pote}
                     atual={valor.mes === ultimoMesDaLinha(linha)}
                     comAno={comAno}
                   />
@@ -100,6 +117,21 @@ export function SecaoDoComparativo({
                   <LinhaDaMedia centavos={linha.mediaCentavos} teto={teto} />
                 )}
               </div>
+
+              {/* O botão some sozinho (devolve `null`) no pote sem categoria
+                  com lançamento no ano — e o fio junto, para não sobrar uma
+                  linha solta no rodapé do cartão. */}
+              {(categoriasParaAjustar[pote.id] ?? []).length > 0 && (
+                <div className="mt-3 border-t border-border pt-3">
+                  <AjusteEmVariosMeses
+                    poteNome={pote.nome}
+                    meses={linha.serie.map((v) => v.mes)}
+                    comAno={comAno}
+                    categorias={categoriasParaAjustar[pote.id]}
+                    destinos={destinos}
+                  />
+                </div>
+              )}
             </Card>
           );
         })}
@@ -206,45 +238,93 @@ function Diferenca({ linha }: { linha: LinhaDoComparativo }) {
 function BarraDoMes({
   valor,
   teto,
-  cor,
+  pote,
   atual,
   comAno,
 }: {
   valor: ValorNoMes;
   teto: number;
-  cor: string;
+  pote: PoteDoComparativo;
   atual: boolean;
   comAno: boolean;
 }) {
   const largura = larguraEmPct(valor.totalCentavos, teto);
+  const cor = pote.cor;
 
   return (
-    <div className="flex items-center gap-2">
-      <span
-        className={`w-[5.6em] shrink-0 font-mono text-3xs ${atual ? "text-text" : "text-dim"}`}
-      >
-        {abreviacaoDoMes(valor.mes)}
-        {comAno && `/${anoDoMes(valor.mes).slice(2)}`}
-        {!valor.confiavel && <span className="text-gold"> ⚠</span>}
-      </span>
+    /*
+      ⚠ **Spec 18: a linha inteira é o alvo, e é um link** (A1 e B4). `min-h-11`
+      (44px) e o fio em cima fazem o trabalho que o espaço entre barras não
+      fazia; o `href` leva ao painel **daquele mês, com aquele pote aberto** — o
+      slug é o do pote desta linha, nunca um fixo. A seta `›` diz "isto leva a
+      algum lugar". O `-mx-2 px-2` deixa o fundo do mês atual passar do
+      alinhamento do texto, sem empurrar as colunas para dentro.
 
-      <span className="h-2 flex-1 overflow-hidden rounded-full bg-bg">
+      Mês sem lançamento no pote continua sendo link: o painel abre com o
+      cartão visível e vazio, e o clique nunca é recusado.
+    */
+    <Link
+      href={hrefDoMesNoPote(valor.mes, pote.slug)}
+      aria-label={`Abrir ${rotuloDeMes(valor.mes)} no pote ${pote.nome}: ${emReais(valor.totalCentavos)}`}
+      className={`-mx-2 flex min-h-11 flex-col justify-center rounded-md border-t border-border px-2 py-1 transition-colors first:border-t-0 ${atual ? "bg-card2 hover:bg-border" : "hover:bg-card2"}`}
+    >
+      <div className="flex items-center gap-2">
         <span
-          className="block h-full rounded-full"
-          style={{
-            ...estiloDoPote(cor),
-            width: `${largura}%`,
-            opacity: valor.confiavel ? 1 : 0.3,
-          }}
-        />
-      </span>
+          className={`w-[5.6em] shrink-0 font-mono text-3xs ${atual ? "font-bold text-text" : "text-dim"}`}
+        >
+          {abreviacaoDoMes(valor.mes)}
+          {comAno && `/${anoDoMes(valor.mes).slice(2)}`}
+          {!valor.confiavel && <span className="text-gold"> ⚠</span>}
+        </span>
 
-      <span
-        className={`w-[8em] shrink-0 text-right font-mono text-3xs ${atual ? "text-text" : "text-dim"}`}
-      >
-        {emReais(valor.totalCentavos)}
-      </span>
-    </div>
+        <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-bg">
+          <span
+            className="block h-full rounded-full"
+            style={{
+              ...estiloDoPote(cor),
+              width: `${largura}%`,
+              opacity: valor.confiavel ? 1 : 0.3,
+            }}
+          />
+        </span>
+
+        <span
+          className={`w-[8em] shrink-0 text-right font-mono text-3xs ${atual ? "text-text" : "text-dim"}`}
+        >
+          {emReais(valor.totalCentavos)}
+        </span>
+
+        <SetaDaLinha />
+      </div>
+
+      {/*
+        O ⚠ sozinho era um símbolo que ninguém sabia ler. A frase diz o que ele
+        quer dizer — e o que isso custa: o mês fica fora da média.
+      */}
+      {!valor.confiavel && (
+        <p className="mt-0.5 text-3xs leading-snug text-gold">
+          ⚠ pouco classificado — fica fora da média
+        </p>
+      )}
+    </Link>
+  );
+}
+
+/**
+ * A seta de "isto leva a algum lugar", e o espaço que ela ocupa.
+ *
+ * ⚠ **A linha da média usa a mesma coluna, vazia** (`reservar`). Sem isso as
+ * barras dos meses terminariam antes das barras da média, e a régua tracejada
+ * deixaria de medir contra o mesmo comprimento.
+ */
+function SetaDaLinha({ reservar = false }: { reservar?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="w-[1em] shrink-0 text-center text-xs text-dim"
+    >
+      {reservar ? "" : "›"}
+    </span>
   );
 }
 
@@ -265,11 +345,16 @@ function LinhaDaMedia({ centavos, teto }: { centavos: number; teto: number }) {
   const largura = larguraEmPct(centavos, teto);
 
   return (
-    <div className="flex items-center gap-2 pt-1">
+    /*
+      Fio **mais forte** que o das linhas: a média não é um mês, é a régua, e
+      não pode parecer a próxima linha da lista. Não tem `›` — não leva a lugar
+      nenhum —, mas reserva a coluna dele.
+    */
+    <div className="-mx-2 mt-1 flex min-h-11 items-center gap-2 border-t-2 border-border2 px-2">
       <span className="w-[5.6em] shrink-0 font-mono text-3xs text-dim">
         média
       </span>
-      <span className="h-2 flex-1 overflow-hidden rounded-full">
+      <span className="h-2.5 flex-1 overflow-hidden rounded-full">
         <span
           className="block h-full rounded-full border border-dashed border-dim"
           style={{ width: `${largura}%` }}
@@ -278,6 +363,7 @@ function LinhaDaMedia({ centavos, teto }: { centavos: number; teto: number }) {
       <span className="w-[8em] shrink-0 text-right font-mono text-3xs text-dim">
         {emReais(centavos)}
       </span>
+      <SetaDaLinha reservar />
     </div>
   );
 }

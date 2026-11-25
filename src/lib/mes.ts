@@ -112,6 +112,14 @@ export function formatoDeMesValido(mes: string): boolean {
 }
 
 /**
+ * Ordena do mês mais antigo ao mais novo, para o `sort`. `YYYY-MM` em ordem de
+ * texto é a ordem do tempo.
+ */
+export function compararMes(a: string, b: string): number {
+  return a.localeCompare(b);
+}
+
+/**
  * O mês de uma data, em `YYYY-MM`.
  *
  * ⚠ **UTC, e não hora local**, como todo o resto deste arquivo: o mês é um

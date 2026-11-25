@@ -102,6 +102,7 @@ function restaurar(sombra: typeof decisionUndo.$inferSelect) {
       classificadoEm: null,
       status: sombra.status,
       motivo: sombra.motivo,
+      tiradoPorVoceEm: null,
     };
   }
 
@@ -114,5 +115,11 @@ function restaurar(sombra: typeof decisionUndo.$inferSelect) {
     classificadoEm: sombra.classificadoEm,
     status: sombra.status,
     motivo: sombra.motivo,
+    /*
+     * ⚠ **Sempre zera** (spec 18): reabrir um lançamento que você tinha tirado
+     * do cálculo o tira de `excluido`, e o `transactions_tirado_por_voce_ck`
+     * recusa a coluna preenchida fora dele.
+     */
+    tiradoPorVoceEm: null,
   };
 }

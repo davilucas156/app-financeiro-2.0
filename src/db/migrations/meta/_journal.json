@@ -92,6 +92,13 @@
       "when": 1788133462700,
       "tag": "0012_misty_vulcan",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795366882452,
+      "tag": "0013_ajuste_em_lote_e_tirado_por_voce",
+      "breakpoints": true
     }
   ]
 }

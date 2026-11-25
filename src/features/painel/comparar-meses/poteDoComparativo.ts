@@ -9,5 +9,5 @@ import type { PoteNoPainel } from "@/features/painel/painel-do-mes/poteNoPainel"
  */
 export type PoteDoComparativo = Pick<
   PoteNoPainel,
-  "id" | "nome" | "emoji" | "cor"
+  "id" | "slug" | "nome" | "emoji" | "cor"
 >;

@@ -4,6 +4,7 @@ import {
   buckets,
   categories,
   transactions,
+  type ClassificadoPor,
   type StatusDoLancamento,
 } from "@/db/schema";
 import { getDb } from "@/lib/db";
@@ -26,12 +27,15 @@ import {
   somarOMes,
   type CategoriaComPote,
 } from "@/features/painel/somar-o-mes/somarOMes";
-import { mesesEPadrao } from "@/features/painel/navegar-entre-meses/mesesEPadrao";
+import {
+  mesEscolhido,
+  mesesEPadrao,
+} from "@/features/painel/navegar-entre-meses/mesesEPadrao";
 import { nomeDoTitular } from "@/features/painel/somar-o-mes/nomeDoTitular.service";
 import { rendaDoMes } from "@/features/painel/renda-do-mes/rendaDoMes.service";
 import type { RendaDeclarada } from "@/features/painel/renda-do-mes/rendaDeclarada";
 import type { Direcao } from "@/features/upload/ler-arquivo/lancamentos";
-import { ehTransferenciaPropria } from "@/features/upload/ler-arquivo/transferenciaPropria";
+import { ehEntradaDeTransferenciaPropria } from "@/features/upload/ler-arquivo/transferenciaPropria";
 import type { LancamentoNoPainel, PoteNoPainel } from "./poteNoPainel";
 
 /**
@@ -111,15 +115,10 @@ export async function dadosDoPainel(
   const navegacao = mesesEPadrao(porMes);
   if (navegacao === null) return null;
 
-  const { meses, padrao } = navegacao;
+  const { meses } = navegacao;
 
-  /*
-   * ⚠ O mês vem da URL, e um mês inventado não pode virar consulta.
-   *
-   * Conferir contra a lista da própria conta resolve dois casos de uma vez: o
-   * link velho para um mês que foi desfeito, e o parâmetro adivinhado.
-   */
-  const mes = mesPedido && meses.includes(mesPedido) ? mesPedido : padrao;
+  // ⚠ O mês vem da URL, e um mês inventado não pode virar consulta.
+  const mes = mesEscolhido(navegacao, mesPedido);
 
   const [
     linhasDoBanco,
@@ -146,6 +145,9 @@ export async function dadosDoPainel(
         motivo: transactions.motivo,
         impressao: transactions.impressao,
         parDe: transactions.parDe,
+        // O terceiro tipo de `excluido` (spec 18): sem ele, o que você tirou
+        // do cálculo seria descrito como pagamento de fatura.
+        tiradoPorVoceEm: transactions.tiradoPorVoceEm,
       })
       .from(transactions)
       .where(
@@ -186,7 +188,7 @@ export async function dadosDoPainel(
       })
       .from(buckets)
       .where(eq(buckets.userId, userId))
-      .orderBy(asc(buckets.ordem)),
+      .orderBy(asc(buckets.ordem), asc(buckets.id)),
 
     db
       .select({
@@ -231,8 +233,7 @@ export async function dadosDoPainel(
    */
   const linhas = linhasDoBanco.map((l) => ({
     ...l,
-    transferenciaPropria:
-      l.direcao === "entrada" && ehTransferenciaPropria(l.descricao, titular),
+    transferenciaPropria: ehEntradaDeTransferenciaPropria(l, titular),
   }));
 
   const paraSomar: CategoriaComPote[] = categoriasDoBanco.map((c) => ({
@@ -315,7 +316,7 @@ type LinhaDoBanco = {
   direcao: Direcao;
   status: StatusDoLancamento;
   categoriaId: string | null;
-  classificadoPor: "regra" | "sugestao" | "manual" | null;
+  classificadoPor: ClassificadoPor | null;
   regraChave: string | null;
   fonteDaSugestao: FonteDeSugestao | null;
   /** Entrada que é uma transferência entre contas suas. */
@@ -398,7 +399,10 @@ function procedencia(l: LinhaDoBanco): string {
       })`;
     case "manual":
       return "você escolheu";
-    default:
+    case null:
       return "sem procedência";
+    default:
+      // Uma origem nova não compila até ganhar a sua frase.
+      return l.classificadoPor satisfies never;
   }
 }

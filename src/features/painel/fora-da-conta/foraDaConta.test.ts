@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { foraDaConta, type LinhaForaDaConta } from "./foraDaConta";
+import {
+  foraDaConta,
+  tipoDoExcluido,
+  type LinhaForaDaConta,
+} from "./foraDaConta";
 
 let n = 0;
 
@@ -15,6 +19,7 @@ const linha = (p: Partial<LinhaForaDaConta> = {}): LinhaForaDaConta => {
     motivo: null,
     impressao: `imp${i}`,
     parDe: null,
+    tiradoPorVoceEm: null,
     ...p,
   };
 };
@@ -128,8 +133,99 @@ describe("foraDaConta", () => {
     expect(foraDaConta([])).toEqual({
       pares: [],
       passagens: { quantas: 0, totalCentavos: 0 },
+      tirados: [],
       entradaAnuladaCentavos: 0,
       saidaAnuladaCentavos: 0,
+    });
+  });
+
+  /*
+   * ⚠ O defeito que a spec 18 achou: quem tirava um lançamento do cálculo pela
+   * `/revisao` o via descrito como pagamento de fatura, porque os dois têm
+   * `parDe` nulo.
+   */
+  describe("o que você tirou do cálculo", () => {
+    const tirado = (p: Partial<LinhaForaDaConta> = {}) =>
+      linha({
+        direcao: "saida",
+        valorCentavos: 4500,
+        tiradoPorVoceEm: new Date("2026-11-22T12:00:00Z"),
+        motivo: "você tirou do cálculo",
+        ...p,
+      });
+
+    it("não é pagamento de fatura, mesmo sem `parDe`", () => {
+      const r = foraDaConta([tirado()]);
+
+      expect(r.passagens).toEqual({ quantas: 0, totalCentavos: 0 });
+      expect(r.tirados).toHaveLength(1);
+    });
+
+    it("é listado lançamento a lançamento, o mais recente primeiro", () => {
+      const r = foraDaConta([
+        tirado({ id: "a", data: "2026-08-05" }),
+        tirado({ id: "b", data: "2026-08-20" }),
+      ]);
+
+      expect(r.tirados.map((l) => l.id)).toEqual(["b", "a"]);
+    });
+
+    it("convive com a fatura, cada um no seu grupo", () => {
+      const r = foraDaConta([
+        tirado(),
+        linha({ direcao: "saida", valorCentavos: 31819 }),
+      ]);
+
+      expect(r.tirados).toHaveLength(1);
+      expect(r.passagens).toEqual({ quantas: 1, totalCentavos: 31819 });
+    });
+
+    it("não vira par anulado nem mexe no que foi anulado", () => {
+      const r = foraDaConta([tirado({ direcao: "entrada" })]);
+
+      expect(r.pares).toHaveLength(0);
+      expect(r.entradaAnuladaCentavos).toBe(0);
+    });
+
+    it("`tiradoPorVoceEm` nulo continua sendo fatura", () => {
+      const r = foraDaConta([linha({ tiradoPorVoceEm: null })]);
+
+      expect(r.passagens.quantas).toBe(1);
+      expect(r.tirados).toHaveLength(0);
+    });
+
+    it("na mesma data, o `id` desempata, venha na ordem que vier", () => {
+      const a = tirado({ id: "a", data: "2026-08-05" });
+      const b = tirado({ id: "b", data: "2026-08-05" });
+
+      expect(foraDaConta([a, b]).tirados.map((l) => l.id)).toEqual(["a", "b"]);
+      expect(foraDaConta([b, a]).tirados.map((l) => l.id)).toEqual(["a", "b"]);
+    });
+
+    it("valor zero é listado como qualquer outro", () => {
+      const r = foraDaConta([tirado({ valorCentavos: 0 })]);
+
+      expect(r.tirados.map((l) => l.valorCentavos)).toEqual([0]);
+    });
+
+    it("com `parDe` preenchido continua sendo seu, e não vira par", () => {
+      const r = foraDaConta([tirado({ parDe: "B" })]);
+
+      expect(r.tirados).toHaveLength(1);
+      expect(r.pares).toHaveLength(0);
+    });
+  });
+
+  describe("tipoDoExcluido", () => {
+    it("separa os três", () => {
+      const tipo = (parDe: string | null, tiradoPorVoceEm: Date | null) =>
+        tipoDoExcluido({ parDe, tiradoPorVoceEm });
+
+      expect(tipo(null, null)).toBe("fatura");
+      expect(tipo("B", null)).toBe("repasse");
+      expect(tipo(null, new Date())).toBe("voce");
+      // `voce` vem primeiro: a coluna é a resposta explícita.
+      expect(tipo("B", new Date())).toBe("voce");
     });
   });
 

@@ -1,0 +1,532 @@
+"use client";
+
+import {
+  useEffect,
+  useId,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
+import { Button } from "@/components/ui/Button";
+import type { CategoriaEscolhivel } from "@/features/classificacao/revisar-lancamento/categorias";
+import { ListaDeCategorias } from "@/features/classificacao/revisar-lancamento/ListaDeCategorias";
+import { emReais } from "@/lib/dinheiro";
+import { FALHA_DE_CONEXAO } from "@/lib/falhaDeConexao";
+import { abreviacaoDoMes, anoDoMes } from "@/lib/mes";
+import { contar } from "@/lib/plural";
+import { aplicarOAjuste } from "./aplicarAjuste.action";
+import { desfazerOAjuste } from "./desfazerAjuste.action";
+import { preverAjuste } from "./previaDoAjuste.action";
+import type { ResultadoDaPrevia } from "./previaDoAjuste.service";
+import { fraseDaPrevia, mesesAte, podeAplicar, type Acao } from "./ajuste";
+
+/**
+ * "Ajustar vários meses" — mover ou tirar do cálculo uma categoria inteira,
+ * nos meses escolhidos (spec 18, tarefas A2 e C6).
+ *
+ * ## A tela não decide nada
+ *
+ * Ela escolhe e mostra. **A prévia vem do servidor** (`preverAjuste`), que usa
+ * a mesma soma do painel; o "Aplicar" só grava o que a prévia mostrou, e o
+ * servidor recusa se os lançamentos mudaram no meio (`esperados`). A regra de
+ * quando o botão liga mora em `ajuste.ts`, e o servidor a confere de novo.
+ *
+ * ## O desfazer não manda estado nenhum
+ *
+ * `desfazerOAjuste` não recebe argumento: o servidor guardou, na mesma
+ * transação do "Aplicar", como cada lançamento estava.
+ *
+ * ⚠ **A palavra "regra" não aparece na tela, de propósito** (Descoberta 2 da
+ * spec): quem lê "regra" espera que o próximo extrato mude, e não muda. Isto
+ * corrige o que **já está gravado**.
+ */
+
+type Fase = "formulario" | "sucesso" | "desfeito";
+
+export type CategoriaParaAjustar = {
+  id: string;
+  nome: string;
+  emoji: string;
+  /** Lançamentos dela nos meses mostrados. */
+  lancamentos: number;
+};
+
+export function AjusteEmVariosMeses({
+  poteNome,
+  meses,
+  comAno,
+  categorias,
+  destinos,
+}: {
+  poteNome: string;
+  /** Os meses do ano mostrado, do mais antigo ao mais novo. */
+  meses: string[];
+  comAno: boolean;
+  /** As categorias **deste pote** que têm lançamento nos meses mostrados. */
+  categorias: CategoriaParaAjustar[];
+  /** Todas as categorias da conta: para onde "mover" pode levar. */
+  destinos: CategoriaEscolhivel[];
+}) {
+  const idDoPainel = useId();
+  const [aberto, setAberto] = useState(false);
+  const [fase, setFase] = useState<Fase>("formulario");
+  const [categoriaId, setCategoriaId] = useState<string | null>(null);
+  const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  const [acao, setAcao] = useState<Acao | null>(null);
+  const [destino, setDestino] = useState<CategoriaEscolhivel | null>(null);
+  const [escolhendoDestino, setEscolhendoDestino] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [quantosAplicados, setQuantosAplicados] = useState(0);
+  const [gravando, iniciar] = useTransition();
+
+  /*
+   * A prévia guarda **para qual escolha** ela foi calculada. "Carregando" é a
+   * diferença entre a chave atual e a da última resposta — derivado, sem
+   * `setState` síncrono dentro de efeito.
+   */
+  const [previa, setPrevia] = useState<{
+    chave: string;
+    resultado: ResultadoDaPrevia;
+  } | null>(null);
+
+  const mesesMarcados = meses.filter((m) => marcados.has(m));
+  const chave =
+    categoriaId !== null && mesesMarcados.length > 0
+      ? `${categoriaId}|${mesesMarcados.join(",")}`
+      : null;
+
+  useEffect(() => {
+    if (chave === null || categoriaId === null) return;
+
+    let cancelado = false;
+
+    const espera = setTimeout(async () => {
+      let resultado: ResultadoDaPrevia;
+
+      try {
+        resultado = await preverAjuste({
+          categoriaId,
+          meses: mesesMarcados,
+        });
+      } catch {
+        resultado = { ok: false, erro: FALHA_DE_CONEXAO };
+      }
+
+      if (!cancelado) setPrevia({ chave, resultado });
+    }, 250);
+
+    return () => {
+      cancelado = true;
+      clearTimeout(espera);
+    };
+    // `mesesMarcados` e `categoriaId` estão dentro de `chave`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave]);
+
+  const rotulo = (mes: string) =>
+    `${abreviacaoDoMes(mes)}${comAno ? `/${anoDoMes(mes).slice(2)}` : ""}`;
+
+  const previaAtual = previa !== null && previa.chave === chave ? previa : null;
+  const carregandoPrevia = chave !== null && previaAtual === null;
+  const dadosDaPrevia = previaAtual?.resultado.ok
+    ? previaAtual.resultado
+    : null;
+  const quantidade = dadosDaPrevia?.quantidade ?? 0;
+
+  const aplicavel =
+    !carregandoPrevia &&
+    podeAplicar({
+      categoriaId,
+      mesesMarcados: mesesMarcados.length,
+      acao,
+      destinoId: destino?.id ?? null,
+      quantidade,
+    });
+
+  const limpar = () => {
+    setFase("formulario");
+    setCategoriaId(null);
+    setMarcados(new Set());
+    setAcao(null);
+    setDestino(null);
+    setEscolhendoDestino(false);
+    setErro(null);
+    setPrevia(null);
+  };
+
+  const fechar = () => {
+    limpar();
+    setAberto(false);
+  };
+
+  const aplicar = () => {
+    if (categoriaId === null || acao === null || !dadosDaPrevia) return;
+
+    const base = {
+      categoriaId,
+      meses: mesesMarcados,
+      esperados: dadosDaPrevia.quantidade,
+    };
+
+    iniciar(async () => {
+      setErro(null);
+
+      try {
+        const r = await aplicarOAjuste(
+          acao === "mover" && destino
+            ? { ...base, acao, destinoId: destino.id }
+            : { ...base, acao },
+        );
+
+        if (!r.ok) {
+          setErro(r.erro);
+          return;
+        }
+
+        setQuantosAplicados(r.quantos);
+        setFase("sucesso");
+      } catch {
+        setErro(FALHA_DE_CONEXAO);
+      }
+    });
+  };
+
+  const desfazer = () =>
+    iniciar(async () => {
+      setErro(null);
+
+      try {
+        const r = await desfazerOAjuste();
+
+        if (!r.ok) {
+          setErro(r.erro);
+          return;
+        }
+
+        setFase("desfeito");
+      } catch {
+        setErro(FALHA_DE_CONEXAO);
+      }
+    });
+
+  const alternarMes = (mes: string) =>
+    setMarcados((atual) => {
+      const novo = new Set(atual);
+      if (novo.has(mes)) novo.delete(mes);
+      else novo.add(mes);
+      return novo;
+    });
+
+  // Pote sem nenhuma categoria com lançamento no ano: nada a ajustar, e um
+  // botão que só leva a "nenhum lançamento" seria ruído em cada cartão.
+  if (categorias.length === 0) return null;
+
+  if (!aberto) {
+    return (
+      <button
+        type="button"
+        onClick={() => setAberto(true)}
+        aria-expanded={false}
+        aria-controls={idDoPainel}
+        className="inline-flex min-h-11 items-center rounded-card border border-border2 px-3 text-3xs font-bold text-text transition-colors hover:bg-card2"
+      >
+        Ajustar vários meses
+      </button>
+    );
+  }
+
+  const frase = fraseDaPrevia({
+    selecionou: chave !== null,
+    quantidade,
+    valorFormatado: emReais(dadosDaPrevia?.centavos ?? 0),
+    mesesAfetados: dadosDaPrevia?.meses.length ?? 0,
+    categoriaNome: dadosDaPrevia?.categoriaNome ?? "",
+    acao,
+    destinoNome: destino?.nome ?? null,
+  });
+
+  return (
+    <div
+      id={idDoPainel}
+      className="rounded-pote border border-primary/30 bg-bg/60 p-3"
+      aria-busy={gravando || undefined}
+    >
+      <p className="text-xs font-bold">Ajustar vários meses · {poteNome}</p>
+      <p className="mt-1 text-2xs leading-relaxed text-dim">
+        Corrige o que já está gravado, nos meses que você marcar. Os próximos
+        extratos não mudam.
+      </p>
+
+      {fase === "sucesso" || fase === "desfeito" ? (
+        <div className="mt-3">
+          <p role="status" className="text-xs leading-relaxed text-text">
+            {fase === "desfeito"
+              ? "Desfeito. Os lançamentos voltaram ao que eram."
+              : acao === "tirar"
+                ? `${contar(quantosAplicados, "lançamento tirado", "lançamentos tirados")} do cálculo.`
+                : `${contar(quantosAplicados, "lançamento movido", "lançamentos movidos")} para ${destino?.nome}.`}
+          </p>
+
+          {fase === "sucesso" && acao === "tirar" && (
+            <p className="mt-1 text-2xs leading-relaxed text-dim">
+              Eles ficam em &ldquo;Fora da conta&rdquo;, no painel de cada mês,
+              e dá para trazer de volta um a um.
+            </p>
+          )}
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            {fase === "sucesso" && (
+              <Button variant="secondary" loading={gravando} onClick={desfazer}>
+                Desfazer
+              </Button>
+            )}
+            <Button variant="secondary" disabled={gravando} onClick={fechar}>
+              Fechar
+            </Button>
+          </div>
+
+          {erro && (
+            <p role="alert" className="mt-2 text-2xs leading-relaxed text-red">
+              {erro}
+            </p>
+          )}
+        </div>
+      ) : (
+        <>
+          <Passo numero={1} titulo="Categoria">
+            {categorias.map((c) => (
+              <Opcao
+                key={c.id}
+                nome={`categoria-${idDoPainel}`}
+                marcada={categoriaId === c.id}
+                aoEscolher={() => setCategoriaId(c.id)}
+                desabilitada={gravando}
+              >
+                <span>
+                  {c.emoji} {c.nome}
+                </span>
+                <span className="ml-auto font-mono text-3xs text-dim">
+                  {contar(c.lancamentos, "lançamento", "lançamentos")}
+                </span>
+              </Opcao>
+            ))}
+          </Passo>
+
+          <Passo numero={2} titulo="Meses">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={gravando}
+                onClick={() => setMarcados(new Set(meses))}
+                className="min-h-11 rounded-card border border-border2 px-3 text-3xs font-bold text-text transition-colors enabled:hover:bg-card2 disabled:opacity-40"
+              >
+                Marcar todos
+              </button>
+              <button
+                type="button"
+                disabled={gravando || marcados.size === 0}
+                onClick={() => setMarcados(new Set())}
+                className="min-h-11 rounded-card border border-border2 px-3 text-3xs font-bold text-text transition-colors enabled:hover:bg-card2 disabled:opacity-40"
+              >
+                Limpar
+              </button>
+              <select
+                aria-label="Marcar até o mês"
+                value=""
+                disabled={gravando}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setMarcados(new Set(mesesAte(meses, e.target.value)));
+                  }
+                }}
+                className="min-h-11 rounded-card border border-border2 bg-card px-3 text-3xs font-bold text-text disabled:opacity-40"
+              >
+                <option value="">Marcar até…</option>
+                {meses.map((m) => (
+                  <option key={m} value={m}>
+                    {rotulo(m)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {meses.map((m) => (
+                <label
+                  key={m}
+                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-card border border-border px-2 font-mono text-3xs has-[:checked]:border-primary has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40"
+                >
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-primary"
+                    checked={marcados.has(m)}
+                    disabled={gravando}
+                    onChange={() => alternarMes(m)}
+                  />
+                  {rotulo(m)}
+                </label>
+              ))}
+            </div>
+          </Passo>
+
+          <Passo numero={3} titulo="O que fazer">
+            <Opcao
+              nome={`acao-${idDoPainel}`}
+              marcada={acao === "mover"}
+              aoEscolher={() => {
+                setAcao("mover");
+                setEscolhendoDestino(destino === null);
+              }}
+              desabilitada={gravando}
+            >
+              Mover para outra categoria
+            </Opcao>
+            <Opcao
+              nome={`acao-${idDoPainel}`}
+              marcada={acao === "tirar"}
+              aoEscolher={() => setAcao("tirar")}
+              desabilitada={gravando}
+            >
+              Tirar do cálculo
+            </Opcao>
+
+            {acao === "tirar" && (
+              <p className="text-2xs leading-relaxed text-dim">
+                Saem de todo pote e do que entrou e saiu do mês. Ficam em
+                &ldquo;Fora da conta&rdquo; e dá para trazer de volta.
+              </p>
+            )}
+
+            {acao === "mover" && (
+              <div className="mt-1 ml-3 border-l border-border2 pl-3">
+                {escolhendoDestino || destino === null ? (
+                  <ListaDeCategorias
+                    categorias={destinos}
+                    direcao="saida"
+                    atualId={categoriaId ?? undefined}
+                    aoEscolher={(c) => {
+                      setDestino(c);
+                      setEscolhendoDestino(false);
+                    }}
+                    titulo="Mover para"
+                  />
+                ) : (
+                  <p className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-mono text-3xs text-dim">
+                      Mover para
+                    </span>
+                    <strong>
+                      {destino.emoji} {destino.nome}
+                    </strong>
+                    <button
+                      type="button"
+                      disabled={gravando}
+                      onClick={() => setEscolhendoDestino(true)}
+                      className="min-h-11 text-2xs text-dim underline underline-offset-4 disabled:opacity-40"
+                    >
+                      Trocar
+                    </button>
+                  </p>
+                )}
+              </div>
+            )}
+          </Passo>
+
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-4 rounded-card border border-border bg-card p-3 text-xs leading-relaxed"
+          >
+            <p className="font-mono text-3xs uppercase tracking-widest text-dim">
+              Prévia
+            </p>
+            <p className="mt-1">
+              {carregandoPrevia ? (
+                <span className="text-dim">Calculando…</span>
+              ) : previaAtual && !previaAtual.resultado.ok ? (
+                <span className="text-red">{previaAtual.resultado.erro}</span>
+              ) : frase.tipo === "escolha" ? (
+                <span className="text-dim">
+                  Escolha a categoria e os meses para ver o que vai mudar.
+                </span>
+              ) : frase.tipo === "nenhum" ? (
+                <span className="text-gold">
+                  Nenhum lançamento nesses meses.
+                </span>
+              ) : (
+                <>
+                  <strong>{frase.lancamentos}</strong>,{" "}
+                  <strong>{frase.valor}</strong>, em{" "}
+                  <strong>{frase.meses}</strong> {frase.desfecho}.
+                </>
+              )}
+            </p>
+          </div>
+
+          {erro && (
+            <p role="alert" className="mt-2 text-2xs leading-relaxed text-red">
+              {erro}
+            </p>
+          )}
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button disabled={!aplicavel} loading={gravando} onClick={aplicar}>
+              {gravando ? "Gravando…" : "Aplicar"}
+            </Button>
+            <Button variant="secondary" disabled={gravando} onClick={fechar}>
+              Cancelar
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Passo({
+  numero,
+  titulo,
+  children,
+}: {
+  numero: number;
+  titulo: string;
+  children: ReactNode;
+}) {
+  return (
+    <fieldset className="mt-4 min-w-0 space-y-1.5">
+      <legend className="mb-1.5 font-mono text-3xs uppercase tracking-widest text-dim">
+        {numero} · {titulo}
+      </legend>
+      {children}
+    </fieldset>
+  );
+}
+
+/** Uma opção de escolha única: caixa inteira tocável, 44px, marcada com borda. */
+function Opcao({
+  nome,
+  marcada,
+  aoEscolher,
+  desabilitada,
+  children,
+}: {
+  nome: string;
+  marcada: boolean;
+  aoEscolher: () => void;
+  desabilitada: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-card border border-border px-3 text-xs has-[:checked]:border-primary has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40">
+      <input
+        type="radio"
+        name={nome}
+        className="size-4 shrink-0 accent-primary"
+        checked={marcada}
+        disabled={desabilitada}
+        onChange={aoEscolher}
+      />
+      {children}
+    </label>
+  );
+}

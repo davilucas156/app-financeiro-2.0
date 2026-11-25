@@ -1,5 +1,15 @@
 import { semAcento } from "@/lib/semAcento";
 
+/** Partículas que o banco corta ou mantém conforme o tamanho do campo. */
+const PARTICULAS = new Set(["DE", "DA", "DO", "DAS", "DOS", "E"]);
+
+function palavras(texto: string): string[] {
+  return semAcento(texto)
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .filter((p) => p.length > 0);
+}
+
 /**
  * Esta descrição é uma transferência **entre contas suas**?
  *
@@ -41,17 +51,6 @@ import { semAcento } from "@/lib/semAcento";
  * Nome com menos de duas palavras significativas **não casa**: "Davi" sozinho
  * está em qualquer descrição de Pix para qualquer Davi.
  */
-
-/** Partículas que o banco corta ou mantém conforme o tamanho do campo. */
-const PARTICULAS = new Set(["DE", "DA", "DO", "DAS", "DOS", "E"]);
-
-function palavras(texto: string): string[] {
-  return semAcento(texto)
-    .toUpperCase()
-    .split(/[^A-Z0-9]+/)
-    .filter((p) => p.length > 0);
-}
-
 export function ehTransferenciaPropria(
   descricao: string,
   titular: string | null | undefined,
@@ -64,4 +63,20 @@ export function ehTransferenciaPropria(
   const naDescricao = new Set(palavras(descricao));
 
   return doNome.every((p) => naDescricao.has(p));
+}
+
+/**
+ * A marca que o painel, o comparativo e a prévia do ajuste põem em cada linha.
+ *
+ * Só a **entrada** é marcada: o aporte é a saída. Num lugar só para os três não
+ * discordarem sobre o total do mesmo pote.
+ */
+export function ehEntradaDeTransferenciaPropria(
+  linha: { direcao: "entrada" | "saida"; descricao: string },
+  titular: string | null | undefined,
+): boolean {
+  return (
+    linha.direcao === "entrada" &&
+    ehTransferenciaPropria(linha.descricao, titular)
+  );
 }

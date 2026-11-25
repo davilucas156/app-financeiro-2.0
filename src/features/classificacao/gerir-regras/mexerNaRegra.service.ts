@@ -15,6 +15,11 @@ import { erroDoTamanhoDoTexto, textoEditavelDe } from "./regrasNaTela";
  *
  * ## Mexer não reescreve o passado
  *
+ * ⚠ **Há uma exceção, e ela não é uma regra mudando** (spec 18): o "Ajustar
+ * vários meses" do `/comparativo` move ou tira do cálculo uma categoria inteira
+ * nos meses que o usuário marca. É uma ação explícita, com prévia e desfazer, e
+ * **não toca em `classification_rules`** — ver `ajustar-varios-meses/`.
+ *
  * Nenhuma das duas operações toca em `transactions`. A regra passa a valer
  * daqui para frente; o que ela já classificou fica como está — mesma régua da
  * D6: desfazer uma classificação não desfaz o aprendizado, e desfazer o

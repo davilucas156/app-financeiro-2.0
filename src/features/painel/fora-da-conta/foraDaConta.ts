@@ -38,6 +38,45 @@ export type LinhaForaDaConta = {
   impressao: string;
   /** A impressão do outro lado. Só o par anulado tem. */
   parDe: string | null;
+  /**
+   * Quando **você** tirou este lançamento do cálculo (spec 18). Nulo = não foi
+   * você. É o que o separa do pagamento de fatura, que também tem `parDe` nulo.
+   *
+   * ⚠ Obrigatório de propósito: quem esquecesse de selecionar a coluna
+   * compilaria, e o que você tirou voltaria a parecer fatura.
+   */
+  tiradoPorVoceEm: Date | null;
+};
+
+/**
+ * Os três tipos de `excluido`, e o que cada um permite.
+ *
+ * | | `parDe` | `tiradoPorVoceEm` | Volta? |
+ * |---|---|---|---|
+ * | `fatura` | nulo | nulo | **Não** — contaria o cartão duas vezes |
+ * | `repasse` | preenchido | nulo | Sim, os dois lados |
+ * | `voce` | — | preenchido | Sim, só ele |
+ *
+ * ⚠ **`voce` vem primeiro**: a coluna é a resposta explícita, e o `parDe` nulo
+ * dele **não** o torna fatura. Era exatamente esse engano: quem tirava um
+ * lançamento do cálculo pela `/revisao` o via descrito como pagamento de fatura.
+ */
+export type TipoDoExcluido = "fatura" | "repasse" | "voce";
+
+export function tipoDoExcluido(
+  l: Pick<LinhaForaDaConta, "parDe" | "tiradoPorVoceEm">,
+): TipoDoExcluido {
+  if (l.tiradoPorVoceEm !== null) return "voce";
+
+  return l.parDe === null ? "fatura" : "repasse";
+}
+
+export type LancamentoTirado = {
+  id: string;
+  data: string;
+  descricao: string;
+  valorCentavos: number;
+  direcao: Direcao;
 };
 
 export type LadoDoPar = {
@@ -71,6 +110,13 @@ export type ForaDaConta = {
   /** Pagamento de fatura e afins: contados, não listados. */
   passagens: { quantas: number; totalCentavos: number };
   /**
+   * O que **você** tirou do cálculo, lançamento a lançamento.
+   *
+   * Listados, e não contados como a passagem: foi escolha sua, às vezes em lote,
+   * e é aqui que se desfaz — um por um, com "trazer de volta".
+   */
+  tirados: LancamentoTirado[];
+  /**
    * Quanto os pares tiraram de cada lado do mês.
    *
    * ⚠ **`entradaAnulada` é o número que motivou tudo isto.** Era ele que
@@ -93,7 +139,9 @@ export function foraDaConta(linhas: LinhaForaDaConta[]): ForaDaConta {
   let saidaAnuladaCentavos = 0;
 
   for (const l of excluidos) {
-    if (l.parDe === null || jaAgrupado.has(l.impressao)) continue;
+    if (tipoDoExcluido(l) !== "repasse" || jaAgrupado.has(l.impressao)) {
+      continue;
+    }
 
     /*
      * ⚠ O outro lado pode não estar aqui, e isso é normal.
@@ -103,7 +151,8 @@ export function foraDaConta(linhas: LinhaForaDaConta[]): ForaDaConta {
      * os dois marcados, o outro pode estar no mês anterior. Nos dois casos o
      * par aparece com um lado só, e o `motivo` nomeia a data do outro.
      */
-    const outro = porImpressao.get(l.parDe);
+    // `repasse` implica `parDe` preenchido; o `null` aqui só acalma o tipo.
+    const outro = l.parDe === null ? undefined : porImpressao.get(l.parDe);
 
     jaAgrupado.add(l.impressao);
     if (outro) jaAgrupado.add(outro.impressao);
@@ -137,7 +186,18 @@ export function foraDaConta(linhas: LinhaForaDaConta[]): ForaDaConta {
     });
   }
 
-  const passagens = excluidos.filter((l) => l.parDe === null);
+  const passagens = excluidos.filter((l) => tipoDoExcluido(l) === "fatura");
+
+  const tirados = excluidos
+    .filter((l) => tipoDoExcluido(l) === "voce")
+    .map((l): LancamentoTirado => ({
+      id: l.id,
+      data: l.data,
+      descricao: l.descricao,
+      valorCentavos: l.valorCentavos,
+      direcao: l.direcao,
+    }))
+    .sort((a, b) => b.data.localeCompare(a.data) || a.id.localeCompare(b.id));
 
   return {
     // Mais recente primeiro: é o mês que você acabou de importar que você quer
@@ -151,6 +211,7 @@ export function foraDaConta(linhas: LinhaForaDaConta[]): ForaDaConta {
       quantas: passagens.length,
       totalCentavos: passagens.reduce((s, l) => s + l.valorCentavos, 0),
     },
+    tirados,
     entradaAnuladaCentavos,
     saidaAnuladaCentavos,
   };

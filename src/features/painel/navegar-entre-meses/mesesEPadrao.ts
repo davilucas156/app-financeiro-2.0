@@ -1,3 +1,5 @@
+import { compararMes } from "@/lib/mes";
+
 /**
  * Quais meses a fileira mostra, e qual deles abre sozinho (tarefa A1).
  *
@@ -50,13 +52,27 @@ export type MesesDoPainel = {
 };
 
 /**
+ * O mês que o painel abre, dado o que veio no `?mes=`.
+ *
+ * ⚠ **O pedido vem da URL, logo do cliente**: só vale se for um mês da própria
+ * conta. Isso resolve de uma vez o link velho para um mês que foi desfeito, o
+ * parâmetro adivinhado e o `?mes=` repetido (que chega como array).
+ */
+export function mesEscolhido(
+  { meses, padrao }: MesesDoPainel,
+  pedido: unknown,
+): string {
+  return typeof pedido === "string" && meses.includes(pedido) ? pedido : padrao;
+}
+
+/**
  * `null` é a conta que ainda não importou nada — não é falha. A rota já sabe
  * mostrar essa tela.
  */
 export function mesesEPadrao(contados: MesContado[]): MesesDoPainel | null {
   if (contados.length === 0) return null;
 
-  const emOrdem = [...contados].sort((a, b) => a.mes.localeCompare(b.mes));
+  const emOrdem = [...contados].sort((a, b) => compararMes(a.mes, b.mes));
 
   /*
    * O seletor mostra **todos** os meses: um mês só de pagamento de fatura

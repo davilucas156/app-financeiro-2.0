@@ -18,6 +18,7 @@ import type {
   TipoDeRegra,
 } from "@/features/classificacao/motor/regras";
 import type { FonteDeSugestao } from "@/features/classificacao/motor/sugestoes";
+import type { ItemDoAjuste } from "@/features/painel/ajustar-varios-meses/itemDoAjuste";
 import type { Dialeto } from "@/features/upload/ler-arquivo/grade";
 import type { LinhaIgnorada } from "@/features/upload/ler-arquivo/lancamentos";
 
@@ -44,6 +45,9 @@ import type { LinhaIgnorada } from "@/features/upload/ler-arquivo/lancamentos";
  */
 /** O estado de um lançamento — a mesma lista do `transactions_status_ck`. */
 export type StatusDoLancamento = "importado" | "revisao_pendente" | "excluido";
+
+/** Como foi classificado — a mesma lista do `transactions_classificado_por_ck`. */
+export type ClassificadoPor = "regra" | "sugestao" | "manual";
 
 export const users = pgTable("users", {
   /** `user_2ab…` — vem do Clerk. */
@@ -392,9 +396,7 @@ export const transactions = pgTable(
     // Lazer?". Tudo nulo enquanto o lançamento está pendente.
 
     /** `regra`, `sugestao` ou `manual`. Nulo = ainda não classificado. */
-    classificadoPor: text("classificado_por").$type<
-      "regra" | "sugestao" | "manual"
-    >(),
+    classificadoPor: text("classificado_por").$type<ClassificadoPor>(),
 
     /**
      * Qual regra classificou.
@@ -439,6 +441,25 @@ export const transactions = pgTable(
     /** "Quando" é parte de "por quê" — e o "Voltar" da D6 precisa da ordem. */
     classificadoEm: timestamp("classificado_em", { withTimezone: true }),
 
+    /**
+     * Quando **você** tirou este lançamento do cálculo (spec 18).
+     *
+     * É o que separa o terceiro tipo de `excluido`: pagamento de fatura (`par_de`
+     * nulo, nunca volta), repasse anulado (`par_de` preenchido, volta) e **este**
+     * (você tirou, você traz de volta). Sem a coluna, "tirado por você" era
+     * indistinguível de fatura — a tela o descrevia como pagamento de fatura e
+     * `trazerDeVolta` recusava.
+     *
+     * Em colunas e não em inferência (`classificado_em` preenchido): o
+     * `apagarCategoria` zera `classificado_em` num excluído, e o lançamento
+     * voltaria a parecer fatura.
+     *
+     * ⚠ **O `check` abaixo obriga quem tira o lançamento de `excluido` a zerar
+     * esta coluna na mesma gravação** — `trazerDeVolta`, `desfazerDecisao` e o
+     * desfazer do ajuste.
+     */
+    tiradoPorVoceEm: timestamp("tirado_por_voce_em", { withTimezone: true }),
+
     criadoEm: timestamp("criado_em", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -474,6 +495,10 @@ export const transactions = pgTable(
       sql`${t.mesReferencia} ~ '^[0-9]{4}-[0-9]{2}$'`,
     ),
     check("transactions_valor_ck", sql`${t.valorCentavos} >= 0`),
+    check(
+      "transactions_tirado_por_voce_ck",
+      sql`${t.tiradoPorVoceEm} is null or ${t.status} = 'excluido'`,
+    ),
 
     // A consulta da D9: "me mostre os 8 lançamentos que esta regra pegou".
     index("transactions_regra_id_idx").on(t.regraId),
@@ -683,9 +708,7 @@ export const decisionUndo = pgTable("decision_undo", {
   categoriaId: uuid("categoria_id").references(() => categories.id, {
     onDelete: "set null",
   }),
-  classificadoPor: text("classificado_por").$type<
-    "regra" | "sugestao" | "manual"
-  >(),
+  classificadoPor: text("classificado_por").$type<ClassificadoPor>(),
   regraId: uuid("regra_id").references(() => classificationRules.id, {
     onDelete: "set null",
   }),
@@ -714,6 +737,54 @@ export const decisionUndo = pgTable("decision_undo", {
     .notNull()
     .defaultNow(),
 });
+
+/**
+ * O estado anterior do **último** ajuste em vários meses (spec 18, tarefa C1).
+ *
+ * Mesmo desenho do `decision_undo`: uma linha por usuário, e a chave primária
+ * ser o `user_id` **é** a promessa do botão — "desfaz o último ajuste",
+ * singular. Sem pilha, sem limpeza agendada; o próximo ajuste substitui.
+ *
+ * ## Por que existe, e por que o cliente não manda isto
+ *
+ * Um id não diz em que categoria o lançamento estava nem qual regra o pôs lá, e
+ * a procedência é a resposta a "por que isso caiu aqui?". Reenviar o estado
+ * pelo navegador seria gravar procedência vinda do cliente. O servidor guarda
+ * o que **ele** leu, na mesma transação que alterou os lançamentos.
+ *
+ * ## jsonb aqui, e colunas no `decision_undo`
+ *
+ * O `decision_undo` é de **um** lançamento e usa colunas para o `set null` das
+ * chaves estrangeiras cuidar de categoria apagada. Aqui são dezenas: o restaurar
+ * confere em código se categoria e regra ainda existem, e devolve o lançamento
+ * pendente e limpo quando não.
+ *
+ * ## `instante`
+ *
+ * O mesmo `Date` que o ajuste gravou em `classificado_em` / `tirado_por_voce_em`
+ * dos lançamentos. O desfazer só mexe no lançamento que **ainda tem esse
+ * instante** — se algo o tocou depois, o ajuste já não é a última palavra sobre
+ * ele, e desfazer pisaria na decisão nova.
+ */
+export const ajusteEmLote = pgTable(
+  "ajuste_em_lote",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+
+    instante: timestamp("instante", { withTimezone: true }).notNull(),
+
+    acao: text("acao").$type<"mover" | "tirar">().notNull(),
+
+    itens: jsonb("itens").$type<ItemDoAjuste[]>().notNull(),
+
+    criadoEm: timestamp("criado_em", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [check("ajuste_em_lote_acao_ck", sql`${t.acao} in ('mover','tirar')`)],
+);
 
 /**
  * A renda que o usuário **declara** para cada mês (tarefa C1 da spec 04).

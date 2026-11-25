@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ehTransferenciaPropria } from "./transferenciaPropria";
+import {
+  ehEntradaDeTransferenciaPropria,
+  ehTransferenciaPropria,
+} from "./transferenciaPropria";
 
 /** Nome inventado — o extrato real traz o do titular nos dois lados. */
 const TITULAR = "Fulano Beltrano da Silva";
@@ -49,6 +52,35 @@ describe("ehTransferenciaPropria", () => {
   it("palavra inteira, não pedaço de palavra", () => {
     expect(
       ehTransferenciaPropria("Pix: Fulanoide Beltranoso Silvana", TITULAR),
+    ).toBe(false);
+  });
+
+  it("apóstrofo e hífen separam palavras dos dois lados", () => {
+    expect(ehTransferenciaPropria("PIX FULANO D AVILA", "Fulano D'Avila")).toBe(
+      true,
+    );
+    expect(
+      ehTransferenciaPropria("PIX Fulano Souza-Lima", "Fulano Souza Lima"),
+    ).toBe(true);
+  });
+
+  it("titular só de partículas nunca casa", () => {
+    expect(ehTransferenciaPropria("Pix de da e dos", "da de dos e")).toBe(
+      false,
+    );
+  });
+
+  it("só a entrada é marcada: a saída é o aporte", () => {
+    const descricao = "Pix Fulano Beltrano Silva";
+
+    expect(
+      ehEntradaDeTransferenciaPropria(
+        { direcao: "entrada", descricao },
+        TITULAR,
+      ),
+    ).toBe(true);
+    expect(
+      ehEntradaDeTransferenciaPropria({ direcao: "saida", descricao }, TITULAR),
     ).toBe(false);
   });
 

@@ -27,6 +27,11 @@ type Props = DadosDoPainel & {
    * por pote, mês a mês.
    */
   media: MediaDoComparativo;
+  /**
+   * O `slug` do pote que nasce aberto (spec 18). Já conferido contra os potes da
+   * conta pela página; `undefined` é o painel de sempre, com todos fechados.
+   */
+  poteAberto?: string;
 };
 
 /**
@@ -60,6 +65,7 @@ export function TelaDoPainel({
   categorias,
   media,
   foraDaConta,
+  poteAberto,
 }: Props) {
   const rendaCentavos = renda?.centavos ?? null;
   const deGasto = potes.filter((p) => p.tipo === "gasto");
@@ -107,6 +113,7 @@ export function TelaDoPainel({
           <CartaoDoPote
             key={pote.id}
             pote={pote}
+            abertoDeInicio={pote.slug === poteAberto}
             rendaDeclaradaCentavos={rendaCentavos}
             categorias={categorias}
           />
@@ -121,6 +128,7 @@ export function TelaDoPainel({
               <CartaoDoPote
                 key={pote.id}
                 pote={pote}
+                abertoDeInicio={pote.slug === poteAberto}
                 rendaDeclaradaCentavos={rendaCentavos}
                 categorias={categorias}
               />

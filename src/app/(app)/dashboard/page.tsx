@@ -3,6 +3,7 @@ import { garantirUsuario } from "@/features/autenticacao/garantir-usuario/garant
 import { coberturaDosMeses } from "@/features/painel/comparar-meses/coberturaDosMeses.service";
 import { mediaDoPainel } from "@/features/painel/comparar-meses/mediaDoPainel";
 import { dadosDoPainel } from "@/features/painel/painel-do-mes/painelDoMes.service";
+import { poteAbertoNaChegada } from "@/features/painel/painel-do-mes/poteAbertoNaChegada";
 import { PainelVazio } from "@/features/painel/painel-do-mes/PainelVazio";
 import { TelaDoPainel } from "@/features/painel/painel-do-mes/TelaDoPainel";
 
@@ -31,7 +32,7 @@ export default async function DashboardPage({
   searchParams,
 }: PageProps<"/dashboard">) {
   const usuario = await garantirUsuario();
-  const { mes: mesDaUrl } = await searchParams;
+  const { mes: mesDaUrl, pote: poteDaUrl } = await searchParams;
   // `?mes=a&mes=b` chega como array; só texto único vira pedido de mês.
   const mes = typeof mesDaUrl === "string" ? mesDaUrl : undefined;
 
@@ -61,5 +62,12 @@ export default async function DashboardPage({
    */
   const media = mediaDoPainel(cobertura, dados.mes);
 
-  return <TelaDoPainel {...dados} media={media} />;
+  /*
+   * ⚠ **O `?pote=` vem do cliente e é conferido contra os potes da conta**
+   * (spec 18, B3), como o `?mes=`. Um pote que não existe deixa o painel normal,
+   * sem erro. É o link de cada mês, na `/comparativo`, que o preenche.
+   */
+  const poteAberto = poteAbertoNaChegada(poteDaUrl, dados.potes);
+
+  return <TelaDoPainel {...dados} media={media} poteAberto={poteAberto} />;
 }

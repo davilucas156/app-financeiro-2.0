@@ -10,6 +10,7 @@ import {
 } from "@/features/painel/somar-o-mes/meta";
 import { insightDoPote } from "@/features/painel/veredito-do-mes/insightDoPote";
 import { TrocarCategoria } from "@/features/painel/trocar-categoria/TrocarCategoria";
+import { idDoCartaoDoPote } from "@/features/painel/navegar-entre-meses/hrefs";
 import {
   estadoDoPote,
   legendaDoPote,
@@ -36,13 +37,22 @@ export function CartaoDoPote({
   pote,
   rendaDeclaradaCentavos,
   categorias,
+  abertoDeInicio = false,
 }: {
   pote: PoteNoPainel;
   rendaDeclaradaCentavos: number | null;
   /** Para a troca de categoria da D4, dentro da lista. */
   categorias: CategoriaEscolhivel[];
+  /**
+   * Nasce aberto quando o link veio do comparativo (spec 18).
+   *
+   * ⚠ **Só vale na montagem** — é o valor inicial do `useState`, e o clique
+   * continua mandando depois. ⚠ **Pote vazio não abre**, como o botão, que já é
+   * desabilitado nele: abrir um cartão sem lista mostraria um corpo em branco.
+   */
+  abertoDeInicio?: boolean;
 }) {
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useState(abertoDeInicio && pote.lancamentos > 0);
 
   const meta = metaDoPote({
     percentual: pote.percentual,
@@ -55,7 +65,15 @@ export function CartaoDoPote({
   const cor = CORES[estado];
 
   return (
-    <div className="overflow-hidden rounded-card border border-border bg-card">
+    /*
+      O `id` é a âncora do link do comparativo (`#pote-<slug>`): é o navegador
+      que rola até aqui, sem JavaScript, mesmo com a página ainda carregando.
+      `scroll-mt-4` deixa um respiro em cima em vez de colar o cartão na borda.
+    */
+    <div
+      id={idDoCartaoDoPote(pote.slug)}
+      className="scroll-mt-4 overflow-hidden rounded-card border border-border bg-card"
+    >
       <button
         type="button"
         onClick={() => setAberto((a) => !a)}

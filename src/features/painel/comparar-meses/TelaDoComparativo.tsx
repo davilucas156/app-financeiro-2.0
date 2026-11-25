@@ -8,6 +8,8 @@ import { anoAnteriorDe } from "./anoDoComparativo";
 import { CartoesDoAno } from "./CartoesDoAno";
 import { SecaoDoComparativo } from "./SecaoDoComparativo";
 import { SeletorDeAno } from "./SeletorDeAno";
+import type { CategoriaParaAjustar } from "@/features/painel/ajustar-varios-meses/AjusteEmVariosMeses";
+import type { CategoriaEscolhivel } from "@/features/classificacao/revisar-lancamento/categorias";
 import type { CartaoDoAno } from "./cartaoDoAno";
 import type { Comparativo } from "./comparativo";
 import type { PoteDoComparativo } from "./poteDoComparativo";
@@ -57,7 +59,13 @@ export function TelaDoComparativo({
   anos,
   ano,
   mesMaisRecente,
+  categoriasParaAjustar,
+  destinos,
 }: {
+  /** Por `id` de pote: as categorias com lançamento no ano (spec 18). */
+  categoriasParaAjustar: Record<string, CategoriaParaAjustar[]>;
+  /** Todas as categorias da conta — o destino de "mover". */
+  destinos: CategoriaEscolhivel[];
   comparativo: Comparativo;
   cartoes: CartaoDoAno[];
   potes: PoteDoComparativo[];
@@ -129,6 +137,8 @@ export function TelaDoComparativo({
           comparativo={comparativo}
           potes={potes}
           mesDeReferencia={mesMaisRecente}
+          categoriasParaAjustar={categoriasParaAjustar}
+          destinos={destinos}
         />
       </div>
     </>

@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { mesesEPadrao, type MesContado } from "./mesesEPadrao";
+import { mesEscolhido, mesesEPadrao, type MesContado } from "./mesesEPadrao";
+
+describe("mesEscolhido", () => {
+  const navegacao = { meses: ["2026-07", "2026-08"], padrao: "2026-08" };
+
+  it("um mês da conta é o que abre", () => {
+    expect(mesEscolhido(navegacao, "2026-07")).toBe("2026-07");
+  });
+
+  it.each([
+    ["ausente", undefined],
+    ["vazio", ""],
+    ["inválido", "2026-13"],
+    ["fora da lista", "2020-01"],
+    ["repetido na URL", ["2026-07", "2026-07"]],
+  ])("pedido %s cai no padrão", (_caso, pedido) => {
+    expect(mesEscolhido(navegacao, pedido)).toBe("2026-08");
+  });
+});
 
 /**
  * O que a fileira de abas promete, e o que o painel promete abrir (tarefa A1).

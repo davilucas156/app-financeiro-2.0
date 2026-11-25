@@ -5,6 +5,7 @@ import {
   classificationRules,
   decisionUndo,
   transactions,
+  type ClassificadoPor,
   type StatusDoLancamento,
 } from "@/db/schema";
 import { getDb } from "@/lib/db";
@@ -54,7 +55,7 @@ export type Decisao =
        * A regra vale **só para este valor** — a exceção da spec do valor.
        *
        * Só faz sentido junto com `sempre`, e a tela só oferece quando há
-       * conflito (`regraQueConflita`). Ignorado sozinho.
+       * conflito (`acharConflito`). Ignorado sozinho.
        *
        * ⚠ **Booleano, e não o valor em centavos.** O valor é lido da linha do
        * banco logo abaixo. Um número vindo do cliente criaria uma regra para
@@ -183,6 +184,8 @@ export async function decidirNaTransacao(
             status: "excluido" as const,
             motivo: MOTIVO_EXCLUIDO,
             classificadoEm: agora,
+            // Spec 18: o que distingue "você tirou" de pagamento de fatura.
+            tiradoPorVoceEm: agora,
           }
         : {
             // Confirmar mantém tudo o que a regra gravou — categoria, regra e
@@ -322,7 +325,7 @@ async function guardarODesfazer(
   antes: {
     id: string;
     categoriaId: string | null;
-    classificadoPor: "regra" | "sugestao" | "manual" | null;
+    classificadoPor: ClassificadoPor | null;
     regraId: string | null;
     regraChave: string | null;
     fonteDaSugestao: FonteDeSugestao | null;
@@ -457,6 +460,9 @@ async function aplicarAosIrmaos(
 
   if (pegos.length === 0) return 0;
 
+  // Quantos o `update` de fato gravou — pode ser menos que `pegos`.
+  let gravados = 0;
+
   const agora = new Date();
   const chave = chaveDoCriterio(dados.criterio);
 
@@ -482,7 +488,7 @@ async function aplicarAosIrmaos(
   }
 
   for (const [status, { motivo, ids }] of grupos) {
-    await tx
+    const alterados = await tx
       .update(transactions)
       .set({
         categoriaId: dados.categoriaId,
@@ -493,13 +499,23 @@ async function aplicarAosIrmaos(
         status,
         motivo,
       })
+      /*
+       * ⚠ Os dois últimos filtros **repetem** os do `select` de propósito: ele
+       * não trava as linhas, e entre ler e gravar outra decisão pode ter
+       * classificado um irmão ou tirado ele do cálculo.
+       */
       .where(
         and(
           eq(transactions.userId, dados.userId),
           inArray(transactions.id, ids),
+          isNull(transactions.categoriaId),
+          ne(transactions.status, "excluido"),
         ),
-      );
+      )
+      .returning({ id: transactions.id });
+
+    gravados += alterados.length;
   }
 
-  return pegos.length;
+  return gravados;
 }

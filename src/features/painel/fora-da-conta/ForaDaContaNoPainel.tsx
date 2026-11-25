@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { diaEMes, emReais } from "@/lib/dinheiro";
 import { FALHA_DE_CONEXAO } from "@/lib/falhaDeConexao";
-import type { ForaDaConta, ParAnulado } from "./foraDaConta";
+import type { ForaDaConta, LancamentoTirado, ParAnulado } from "./foraDaConta";
 import { desfazerAnulacao } from "@/features/painel/trazer-de-volta/trazerDeVolta.action";
 
 /**
@@ -32,10 +32,11 @@ import { desfazerAnulacao } from "@/features/painel/trazer-de-volta/trazerDeVolt
 export function ForaDaContaNoPainel({ dados }: { dados: ForaDaConta }) {
   const temPares = dados.pares.length > 0;
   const temPassagens = dados.passagens.quantas > 0;
+  const temTirados = dados.tirados.length > 0;
 
   // Mês limpo não ganha seção: um cartão dizendo "nada ficou de fora" seria
   // ruído em todo mês normal.
-  if (!temPares && !temPassagens) return null;
+  if (!temPares && !temPassagens && !temTirados) return null;
 
   return (
     <>
@@ -77,6 +78,34 @@ export function ForaDaContaNoPainel({ dados }: { dados: ForaDaConta }) {
         </Card>
       )}
 
+      {/*
+        ⚠ **Um grupo próprio, e não "passagem"** (spec 18). O que você tirou do
+        cálculo — pela `/revisao` ou pelo "Ajustar vários meses" — também não
+        tem par, e era descrito aqui como pagamento de fatura. Fatura não volta;
+        isto volta, um por um, e é nesta lista que se desfaz um ajuste em lote
+        pela metade.
+      */}
+      {temTirados && (
+        <Card className="mt-3">
+          <div className="flex items-start gap-3">
+            <Badge variant="dim">Tirados por você</Badge>
+            <p className="text-xs leading-relaxed text-dim">
+              {dados.tirados.length === 1
+                ? "1 lançamento que você tirou"
+                : `${dados.tirados.length} lançamentos que você tirou`}{" "}
+              do cálculo. Eles não entram em pote nenhum nem no que entrou e
+              saiu do mês.
+            </p>
+          </div>
+
+          <div className="mt-4 space-y-3">
+            {dados.tirados.map((l) => (
+              <TiradoNaTela key={l.id} lancamento={l} />
+            ))}
+          </div>
+        </Card>
+      )}
+
       {temPassagens && (
         <Card className="mt-3 border-blue/20 bg-blue/8">
           <div className="flex items-start gap-3">
@@ -96,6 +125,60 @@ export function ForaDaContaNoPainel({ dados }: { dados: ForaDaConta }) {
         </Card>
       )}
     </>
+  );
+}
+
+/**
+ * Um lançamento que você tirou do cálculo, e o caminho de volta (spec 18).
+ *
+ * Volta para a categoria que tinha, ou para a fila de revisão se não tinha —
+ * quem decide é o servidor (`trazerDeVolta`), e a tela só mostra o que ele
+ * respondeu.
+ */
+function TiradoNaTela({ lancamento }: { lancamento: LancamentoTirado }) {
+  const [erro, setErro] = useState<string | null>(null);
+  const [gravando, iniciar] = useTransition();
+
+  const trazer = () =>
+    iniciar(async () => {
+      setErro(null);
+      try {
+        const r = await desfazerAnulacao({ lancamentoId: lancamento.id });
+        if (!r.ok) setErro(r.erro);
+      } catch {
+        setErro(FALHA_DE_CONEXAO);
+      }
+    });
+
+  return (
+    <div className="rounded-pote border border-border bg-bg px-3 py-2.5">
+      <p className="text-xs font-bold text-text">
+        {emReais(lancamento.valorCentavos)}
+      </p>
+
+      <p className="mt-1.5 text-2xs leading-relaxed text-dim">
+        <span className="font-bold">
+          {lancamento.direcao === "entrada" ? "entrou" : "saiu"}
+        </span>{" "}
+        {diaEMes(lancamento.data)} · {lancamento.descricao}
+      </p>
+
+      <button
+        type="button"
+        onClick={trazer}
+        disabled={gravando}
+        aria-busy={gravando || undefined}
+        className="mt-2 min-h-11 text-2xs text-dim underline underline-offset-4 disabled:opacity-40"
+      >
+        Trazer de volta para o cálculo
+      </button>
+
+      {erro && (
+        <p role="alert" className="mt-1.5 text-2xs leading-relaxed text-red">
+          {erro}
+        </p>
+      )}
+    </div>
   );
 }
 

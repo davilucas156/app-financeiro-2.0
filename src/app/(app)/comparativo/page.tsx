@@ -5,6 +5,8 @@ import {
   anosDoHistorico,
   mesesDoAno,
 } from "@/features/painel/comparar-meses/anoDoComparativo";
+import { contagemPorCategoria } from "@/features/painel/ajustar-varios-meses/contagemPorCategoria.service";
+import type { CategoriaParaAjustar } from "@/features/painel/ajustar-varios-meses/AjusteEmVariosMeses";
 import { cartoesDoAno } from "@/features/painel/comparar-meses/cartaoDoAno";
 import { compararMeses } from "@/features/painel/comparar-meses/comparativo";
 import { historicoDosMeses } from "@/features/painel/comparar-meses/historicoDosMeses.service";
@@ -70,27 +72,54 @@ export default async function ComparativoPage({
    * recorte inteiro — barras, média e frase — é este filtro (Descoberta 2 da
    * spec 12). Se um dia ela precisar de um parâmetro de ano, o desenho quebrou.
    */
-  const comparativo = compararMeses(
-    mesesDoAno(historico, ano),
-    mesMaisRecente ?? "",
+  const mesesDesteAno = mesesDoAno(historico, ano);
+  const comparativo = compararMeses(mesesDesteAno, mesMaisRecente ?? "");
+
+  /*
+   * ⚠ **A terceira consulta, e a única que depende do ano** (spec 18, C6): o
+   * "Ajustar vários meses" só oferece as categorias que têm lançamento nos meses
+   * mostrados. Sai depois das outras duas porque o `ano` só se conhece com o
+   * histórico em mãos — e é uma contagem agrupada, não uma soma por pote.
+   */
+  const contagens = await contagemPorCategoria(
+    usuario.id,
+    mesesDesteAno.map((m) => m.mes),
   );
+
+  const potesDeGasto = (dados?.potes ?? []).filter((p) => p.tipo === "gasto");
+
+  const categoriasParaAjustar: Record<string, CategoriaParaAjustar[]> =
+    Object.fromEntries(
+      potesDeGasto.map((p) => [
+        p.id,
+        (dados?.categorias ?? [])
+          .filter((c) => c.pote.id === p.id && (contagens.get(c.id) ?? 0) > 0)
+          .map((c) => ({
+            id: c.id,
+            nome: c.nome,
+            emoji: c.emoji,
+            lancamentos: contagens.get(c.id) ?? 0,
+          })),
+      ]),
+    );
 
   return (
     <TelaDoComparativo
+      categoriasParaAjustar={categoriasParaAjustar}
+      destinos={dados?.categorias ?? []}
       mesMaisRecente={mesMaisRecente}
       comparativo={comparativo}
       cartoes={cartoesDoAno(comparativo.linhas)}
       meses={dados?.meses ?? []}
       anos={anos}
       ano={ano}
-      potes={(dados?.potes ?? [])
-        .filter((p) => p.tipo === "gasto")
-        .map((p): PoteDoComparativo => ({
-          id: p.id,
-          nome: p.nome,
-          emoji: p.emoji,
-          cor: p.cor,
-        }))}
+      potes={potesDeGasto.map((p): PoteDoComparativo => ({
+        id: p.id,
+        slug: p.slug,
+        nome: p.nome,
+        emoji: p.emoji,
+        cor: p.cor,
+      }))}
     />
   );
 }

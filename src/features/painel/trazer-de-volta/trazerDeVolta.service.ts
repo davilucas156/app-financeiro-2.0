@@ -1,10 +1,12 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { transactions } from "@/db/schema";
+import { tipoDoExcluido } from "@/features/painel/fora-da-conta/foraDaConta";
 import { getDb } from "@/lib/db";
 
 /**
- * Desfaz um repasse anulado e devolve os dois lados para a fila de revisão.
+ * Traz de volta à conta o que saiu dela: um repasse anulado (os dois lados
+ * voltam para a fila de revisão) ou o que você mesmo tirou do cálculo.
  *
  * ## Por que isto não é opcional
  *
@@ -18,6 +20,14 @@ import { getDb } from "@/lib/db";
  * (`naFilaDeRevisao` exclui `excluido`) e não haveria tela em lugar nenhum do
  * app onde tocá-lo. Automatizar a remoção sem automatizar o arrependimento
  * seria trocar um número errado por dinheiro desaparecido, que é pior.
+ *
+ * ## Três tipos de `excluido`, três respostas (spec 18)
+ *
+ * Pagamento de fatura **não volta**; repasse anulado volta com o outro lado;
+ * **o que você mesmo tirou do cálculo volta sozinho** (`tirado_por_voce_em`).
+ * A distinção mora em `tipoDoExcluido` (`fora-da-conta/foraDaConta.ts`), uma
+ * função pura: a tela e este serviço perguntam a ela, e quem recusa é o
+ * servidor.
  *
  * ## Volta para `revisao_pendente`, e não para `importado`
  *
@@ -37,6 +47,9 @@ const NAO_ENCONTRADO =
 const MOTIVO =
   "você desfez a anulação — escolha onde ele entra, ou tire de novo do cálculo";
 
+const MOTIVO_TIRADO_DE_VOLTA =
+  "você trouxe de volta o que tinha tirado do cálculo — escolha onde ele entra";
+
 export async function trazerDeVolta(
   userId: string,
   lancamentoId: string,
@@ -54,6 +67,8 @@ export async function trazerDeVolta(
         status: transactions.status,
         impressao: transactions.impressao,
         parDe: transactions.parDe,
+        categoriaId: transactions.categoriaId,
+        tiradoPorVoceEm: transactions.tiradoPorVoceEm,
       })
       .from(transactions)
       .where(
@@ -66,18 +81,60 @@ export async function trazerDeVolta(
       return { ok: false as const, erro: NAO_ENCONTRADO };
     }
 
+    const tipo = tipoDoExcluido(alvo);
+
+    /*
+     * **O que você tirou do cálculo volta sozinho** (spec 18).
+     *
+     * Com categoria, volta `importado` **onde estava**: o ajuste em lote a
+     * mantém justamente para isso, e mandar dezenas de lançamentos de volta à
+     * fila de revisão desfaria o trabalho de tê-los classificado. Sem categoria
+     * (tirado na `/revisao`, antes de classificar), volta para a fila — que é
+     * onde um lançamento sem destino pertence.
+     *
+     * ⚠ **`tirado_por_voce_em` zera na mesma gravação**: o
+     * `transactions_tirado_por_voce_ck` recusa a coluna preenchida fora de
+     * `excluido`.
+     */
+    if (tipo === "voce") {
+      await tx
+        .update(transactions)
+        .set(
+          alvo.categoriaId !== null
+            ? {
+                status: "importado" as const,
+                motivo: null,
+                tiradoPorVoceEm: null,
+              }
+            : {
+                status: "revisao_pendente" as const,
+                motivo: MOTIVO_TIRADO_DE_VOLTA,
+                tiradoPorVoceEm: null,
+              },
+        )
+        .where(
+          and(eq(transactions.id, alvo.id), eq(transactions.userId, userId)),
+        );
+
+      return { ok: true as const, quantos: 1 };
+    }
+
     /*
      * ⚠ **Só o par anulado volta.** Um `excluido` sem `parDe` é passagem
      * reconhecida — pagamento de fatura —, e trazê-lo de volta faria o gasto
      * do cartão sair duas vezes, que é exatamente o que a spec 02 resolveu. A
      * tela não oferece o botão ali; aqui é a mesma decisão, do outro lado.
      */
-    if (alvo.parDe === null) {
+    // `fatura` já implica `parDe` nulo; a segunda condição só acalma o tipo.
+    if (tipo === "fatura" || alvo.parDe === null) {
       return {
         ok: false as const,
         erro: "Esse lançamento é pagamento de fatura, não um repasse anulado. Trazê-lo de volta contaria o mesmo gasto duas vezes.",
       };
     }
+
+    // Um quarto tipo de `excluido` não compila até ganhar resposta aqui.
+    tipo satisfies "repasse";
 
     const volta = {
       status: "revisao_pendente" as const,
