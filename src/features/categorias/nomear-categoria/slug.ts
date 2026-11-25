@@ -11,7 +11,8 @@
  */
 
 /**
- * Nome → slug, no mesmo formato dos slugs do seed.
+ * Nome → slug, no mesmo **alfabeto** dos slugs do seed (minúsculas, dígitos e
+ * hífen). O texto pode diferir: o seed escreve alguns à mão, mais curtos.
  *
  * `reserva-de-emergencia`, e não `reserva-de-emergência`: eles convivem na
  * mesma coluna e no mesmo único, então o formato tem de ser um só.

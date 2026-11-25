@@ -15,11 +15,12 @@ import type { LinhaDoComparativo } from "./comparativo";
 /**
  * A largura de uma barra, em porcentagem inteira de 0 a 100.
  *
- * Teto zero devolve 0 (não há o que medir), e o valor é travado em 0–100: a
- * média pode passar do maior mês e a barra tracejada não pode sair do trilho.
+ * Teto que não é positivo ou valor que não é número finito devolvem 0 (não há o
+ * que medir), e o resultado é travado em 0–100: a média pode passar do maior mês
+ * e a barra tracejada não pode sair do trilho.
  */
 export function larguraEmPct(valor: number, teto: number): number {
-  if (teto === 0) return 0;
+  if (!(teto > 0) || !Number.isFinite(valor)) return 0;
 
   const pct = Math.round((valor / teto) * 100);
 

@@ -9,8 +9,10 @@ import {
 } from "./rotas-de-acesso";
 
 /** Só `onboardingConcluidoEm` importa para a decisão. */
-function usuarioCom(onboardingConcluidoEm: Date | null): Usuario {
-  return { onboardingConcluidoEm } as unknown as Usuario;
+function usuarioCom(
+  onboardingConcluidoEm: Date | null,
+): Pick<Usuario, "onboardingConcluidoEm"> {
+  return { onboardingConcluidoEm };
 }
 
 describe("os quatro ramos", () => {

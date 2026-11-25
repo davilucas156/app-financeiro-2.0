@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { desfazerEnvio } from "@/features/upload/desfazer-envio/desfazerEnvio.action";
-import type { ResultadoDesfazer } from "@/features/upload/desfazer-envio/desfazerEnvio.service";
+import type { ResultadoDesfazer } from "@/features/upload/desfazer-envio/respostaDoDesfazer";
 import type { EnvioExibido } from "@/features/upload/enviar-extrato/exibirEnvio";
 import {
   LinhasIgnoradas,
@@ -11,6 +11,7 @@ import {
 } from "@/features/upload/enviar-extrato/LinhasIgnoradas";
 import { erroDoActionState } from "@/lib/erroDoActionState";
 import { rotuloDeMes } from "@/lib/mes";
+import { contar } from "@/lib/plural";
 
 /**
  * Uma linha do histórico, com o desfazer ligado (tarefas B3 e D5).
@@ -34,6 +35,7 @@ export function LinhaDeEnvio({ envio }: { envio: EnvioExibido }) {
   const confirmando = pediuConfirmacao && !resultado?.ok;
 
   const mes = rotuloDeMes(envio.mes);
+  const quantos = contar(envio.lancamentos, "lançamento", "lançamentos");
   const erro = erroDoActionState(resultado);
 
   return (
@@ -53,7 +55,7 @@ export function LinhaDeEnvio({ envio }: { envio: EnvioExibido }) {
 
       <div className="mt-3 flex items-center justify-between gap-3">
         <span className="font-mono text-2xs text-dim">
-          {envio.lancamentos} lançamentos · {envio.enviadoEm}
+          {quantos} · {envio.enviadoEm}
         </span>
 
         {!confirmando && (
@@ -61,7 +63,7 @@ export function LinhaDeEnvio({ envio }: { envio: EnvioExibido }) {
             variant="secondary"
             className="shrink-0 px-3.5 text-xs"
             onClick={() => setConfirmando(true)}
-            aria-label={`Desfazer a importação de ${mes}, ${envio.lancamentos} lançamentos`}
+            aria-label={`Desfazer a importação de ${mes}, ${quantos}`}
           >
             Desfazer
           </Button>
@@ -104,7 +106,7 @@ export function LinhaDeEnvio({ envio }: { envio: EnvioExibido }) {
             className="mt-3 rounded-card border border-red/20 bg-red/8 p-4"
           >
             <p className="text-xs font-bold text-red">
-              Apagar {envio.lancamentos} lançamentos de {mes}?
+              Apagar {quantos} de {mes}?
             </p>
             <p className="mt-1.5 text-xs leading-relaxed text-dim">
               Vieram de {envio.nomeArquivo}, enviado em {envio.enviadoEm}. Só

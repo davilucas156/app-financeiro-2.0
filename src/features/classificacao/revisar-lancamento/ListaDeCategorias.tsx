@@ -82,9 +82,7 @@ export function ListaDeCategorias({
 
   return (
     <section aria-labelledby={idDoTitulo}>
-      <SectionTitle>
-        <span id={idDoTitulo}>{titulo}</span>
-      </SectionTitle>
+      <SectionTitle id={idDoTitulo}>{titulo}</SectionTitle>
 
       <input
         type="search"

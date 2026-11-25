@@ -32,6 +32,22 @@ describe("estadoDoCampo", () => {
     ).toBe("erro");
   });
 
+  it.each([
+    [null, false, null, "vazio"],
+    [null, false, arquivo, "escolhido"],
+    [null, true, null, "enviando"],
+    [null, true, arquivo, "enviando"],
+    ["x", false, null, "erro"],
+    ["x", false, arquivo, "erro"],
+    ["x", true, null, "erro"],
+    ["x", true, arquivo, "erro"],
+  ] as const)(
+    "erro=%s, enviando=%s, escolhido=%j → %s",
+    (erro, enviando, escolhido, esperado) => {
+      expect(estadoDoCampo({ erro, enviando, escolhido })).toBe(esperado);
+    },
+  );
+
   it("enviando vence escolhido", () => {
     expect(
       estadoDoCampo({ erro: null, enviando: true, escolhido: arquivo }),

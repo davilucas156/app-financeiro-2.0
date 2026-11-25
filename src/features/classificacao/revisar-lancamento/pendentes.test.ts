@@ -208,6 +208,26 @@ describe("a regra que já pega o lançamento", () => {
     expect(r.jaPega).toBeNull();
   });
 
+  /*
+   * ⚠ O motivo de a detecção usar `casarRegra` e não uma busca pela chave: uma
+   * `descricao_contem` pega o mesmo Pix que uma `pessoa`, com chave
+   * completamente diferente. Pela chave, o conflito mais difícil de perceber
+   * sozinho passaria batido.
+   */
+  it("aparece mesmo quando a regra é de outro tipo", () => {
+    const [r] = prepararRevisao([paraFulana()], {
+      ...contexto,
+      regras: [
+        {
+          ...regraDaFulana,
+          criterio: { tipo: "descricao_contem", termo: "PIX ENVIADO" },
+        },
+      ],
+    });
+
+    expect(r.jaPega).toEqual({ texto: "PIX ENVIADO", categoriaId: "aluguel" });
+  });
+
   it("com exceção e padrão, quem aparece é a que de fato vence", () => {
     const excecao: Regra = {
       id: "r2",

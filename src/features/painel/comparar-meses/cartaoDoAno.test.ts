@@ -80,20 +80,12 @@ describe("cartoesDoAno", () => {
     expect(cartao.mesesComDado).toBe(2);
   });
 
-  it("marca o cartão que tem mês pouco classificado", () => {
-    const [cartao] = cartoesDoAno([
-      linha("a", [valor("2026-01", 30000), valor("2026-02", 10000, false)]),
-    ]);
+  it("série vazia dá total zero e nenhuma média", () => {
+    const [cartao] = cartoesDoAno([linha("a", [])]);
 
-    expect(cartao.temMesPoucoClassificado).toBe(true);
-  });
-
-  it("não marca o cartão com todos os meses confiáveis", () => {
-    const [cartao] = cartoesDoAno([
-      linha("a", [valor("2026-01", 30000), valor("2026-02", 10000)]),
-    ]);
-
-    expect(cartao.temMesPoucoClassificado).toBe(false);
+    expect(cartao.totalCentavos).toBe(0);
+    expect(cartao.mediaMensalCentavos).toBeNull();
+    expect(cartao.mesesComDado).toBe(0);
   });
 
   /*
@@ -119,7 +111,8 @@ describe("cartoesDoAno", () => {
       ]),
     ]);
 
-    expect(Number.isInteger(cartao.mediaMensalCentavos)).toBe(true);
+    // 30002 / 3 = 10000,67 → arredonda para cima, uma vez.
+    expect(cartao.mediaMensalCentavos).toBe(10001);
   });
 
   it("um cartão por linha, na mesma ordem", () => {

@@ -10,7 +10,9 @@ import { FORMATOS } from "./formatos";
  * Ordem alfabética (pt-BR) por banco, sem repetir banco; os arquivos de cada
  * banco seguem a ordem em que aparecem em `FORMATOS`.
  */
-export function bancosDeCodigo(): { banco: string; arquivos: string[] }[] {
+export type BancoDeCodigo = { banco: string; arquivos: string[] };
+
+export function bancosDeCodigo(): BancoDeCodigo[] {
   const bancos = [...new Set(FORMATOS.map((f) => f.banco))].sort((a, b) =>
     a.localeCompare(b, "pt-BR"),
   );

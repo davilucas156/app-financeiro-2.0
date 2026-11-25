@@ -4,7 +4,7 @@ import { buckets, categories, transactions } from "@/db/schema";
 import { getDb } from "@/lib/db";
 import { nomeDoTitular } from "@/features/painel/somar-o-mes/nomeDoTitular.service";
 import { entradaNaoAbate } from "@/features/painel/somar-o-mes/somarOMes";
-import { ehTransferenciaPropria } from "@/features/upload/ler-arquivo/transferenciaPropria";
+import { ehEntradaDeTransferenciaPropria } from "@/features/upload/ler-arquivo/transferenciaPropria";
 import { coberturaDosMeses } from "./coberturaDosMeses.service";
 import type { MesNoHistorico } from "./comparativo";
 
@@ -141,7 +141,11 @@ export async function historicoDosMeses(
       !entradaNaoAbate(
         {
           direcao: "entrada",
-          transferenciaPropria: ehTransferenciaPropria(e.descricao, titular),
+          // A consulta `entradas` já filtrou `direcao = 'entrada'`.
+          transferenciaPropria: ehEntradaDeTransferenciaPropria(
+            { direcao: "entrada", descricao: e.descricao },
+            titular,
+          ),
         },
         "gasto",
       )

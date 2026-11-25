@@ -60,13 +60,11 @@ export function useTemaEfetivo(escolhido: Tema): TemaEfetivo {
 
   /*
    * Enquanto o sistema é desconhecido — servidor e primeiro render —, vale o
-   * padrão. Ele é o mesmo que o CSS mostra nesse instante, então o widget não
-   * aparece de uma cor e vira de outra: ele aparece já certo, ou aparece uma
-   * fração de segundo depois, junto com a hidratação do próprio Clerk.
+   * padrão. ⚠ Aqui a escolha é "sistema", e num aparelho em claro o CSS já
+   * mostra claro enquanto este hook ainda responde o padrão: a divergência dura
+   * até a hidratação. Num aparelho em escuro os dois concordam.
    */
-  if (sistemaClaro === null) {
-    return TEMA_PADRAO === "claro" ? "claro" : "escuro";
-  }
+  if (sistemaClaro === null) return TEMA_PADRAO;
 
   return sistemaClaro ? "claro" : "escuro";
 }

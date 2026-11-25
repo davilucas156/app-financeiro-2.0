@@ -13,13 +13,11 @@ describe("a recusa do desfazer é uma só", () => {
     const malformado = recusaDoImportId("nao-e-uuid");
     // Para o serviço, "não existe" e "não é seu" são a mesma ausência: a
     // consulta filtra por dono e volta vazia nos dois casos.
-    const inexistente = resultadoDoDesfazer(undefined, 0);
-    const deOutroDono = resultadoDoDesfazer(undefined, 0);
+    const ausente = resultadoDoDesfazer(undefined, 0);
 
-    expect(malformado).toEqual(inexistente);
-    expect(inexistente).toEqual(deOutroDono);
-    expect(inexistente).toEqual(envioNaoEncontrado());
-    expect(inexistente).toEqual({ ok: false, erro: NAO_ENCONTRADO });
+    expect(malformado).toEqual(ausente);
+    expect(ausente).toEqual(envioNaoEncontrado());
+    expect(ausente).toEqual({ ok: false, erro: NAO_ENCONTRADO });
   });
 
   it("a frase não revela nada sobre o id nem sobre o dono", () => {

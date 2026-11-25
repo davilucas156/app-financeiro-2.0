@@ -40,7 +40,7 @@ export type CartaoDoAno = {
    * A soma do ano.
    *
    * ⚠ Inclui mês pouco classificado, porque ele existe. O que a tela faz é
-   * **marcá-lo** — ver `temMesPoucoClassificado`.
+   * **marcá-lo**, pelo `confiavel` de cada mês da `serie`.
    */
   totalCentavos: number;
   /** `null` quando o ano não tem mês nenhum. */
@@ -56,8 +56,6 @@ export type CartaoDoAno = {
   mesesComDado: number;
   /** A mesma série da barra, para a linha mês a mês do cartão. */
   serie: ValorNoMes[];
-  /** Autoriza a tela a marcar o cartão. Ver `totalCentavos`. */
-  temMesPoucoClassificado: boolean;
 };
 
 export function cartoesDoAno(linhas: LinhaDoComparativo[]): CartaoDoAno[] {
@@ -81,7 +79,6 @@ export function cartoesDoAno(linhas: LinhaDoComparativo[]): CartaoDoAno[] {
           : Math.round(total / linha.serie.length),
       mesesComDado: linha.serie.length,
       serie: linha.serie,
-      temMesPoucoClassificado: linha.serie.some((v) => !v.confiavel),
     };
   });
 }

@@ -1,5 +1,5 @@
-import { COBERTURA_CONFIAVEL_PCT } from "@/features/painel/somar-o-mes/cobertura";
-import { anoDoMes, nomeDoMes } from "@/lib/mes";
+import { pctConfiavel } from "@/features/painel/somar-o-mes/cobertura";
+import { anoDoMes, compararMes, nomeDoMes } from "@/lib/mes";
 
 /**
  * O comparativo entre meses, por pote (tarefa A3).
@@ -118,7 +118,7 @@ export function compararMeses(
    */
   const ate = historico
     .filter((m) => m.mes <= mesAtual)
-    .sort((a, b) => a.mes.localeCompare(b.mes));
+    .sort((a, b) => compararMes(a.mes, b.mes));
 
   const atual = ate.find((m) => m.mes === mesAtual);
   const confiaveis = ate.filter((m) => m.mes < mesAtual).filter(confiavel);
@@ -166,10 +166,7 @@ export function mediaDoComparativo(
 }
 
 function confiavel(mes: MesComCobertura): boolean {
-  return (
-    mes.coberturaSaiuPct !== null &&
-    mes.coberturaSaiuPct >= COBERTURA_CONFIAVEL_PCT
-  );
+  return pctConfiavel(mes.coberturaSaiuPct);
 }
 
 /**

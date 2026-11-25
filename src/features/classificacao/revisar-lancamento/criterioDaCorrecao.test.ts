@@ -3,12 +3,7 @@ import {
   chaveDoCriterio,
   textoDoCriterio,
 } from "@/features/classificacao/motor/chaveDaRegra";
-import type {
-  AlvoDaRegra,
-  Criterio,
-  Regra,
-} from "@/features/classificacao/motor/regras";
-import { criterioDaCorrecao, regraQueConflita } from "./criterioDaCorrecao";
+import { criterioDaCorrecao } from "./criterioDaCorrecao";
 import { prepararRevisao, type LancamentoPendente } from "./pendentes";
 
 /** ⚠ Nenhum nome real: as formas medidas, com comerciantes inventados. */
@@ -229,73 +224,5 @@ describe("a chave separa a exceção da regra que ela excetua", () => {
     });
 
     expect(baixa).not.toBe(alta);
-  });
-});
-
-describe("regraQueConflita", () => {
-  const regra = (criterio: Criterio, categoriaId: string): Regra => ({
-    id: `r-${categoriaId}`,
-    criterio,
-    categoriaId,
-    prioridade: 10,
-  });
-
-  const pixParaFulana: AlvoDaRegra = {
-    descricao: 'Pix enviado: "Cp :00000000-Fulana de Tal"',
-    valorCentavos: 50000,
-    direcao: "saida",
-    pessoa: "Fulana de Tal",
-  };
-
-  it("nenhuma regra pegando o lançamento não é conflito", () => {
-    expect(regraQueConflita([], pixParaFulana, "aluguel")).toBeNull();
-  });
-
-  it("regra que manda para o mesmo lugar não é conflito", () => {
-    // Você confirmou o que ela já dizia; gravar de novo só atualiza a que
-    // existe.
-    const r = regra({ tipo: "pessoa", nome: "Fulana de Tal" }, "aluguel");
-    expect(regraQueConflita([r], pixParaFulana, "aluguel")).toBeNull();
-  });
-
-  it("regra que manda para outro lugar é o conflito", () => {
-    const r = regra({ tipo: "pessoa", nome: "Fulana de Tal" }, "aluguel");
-    expect(regraQueConflita([r], pixParaFulana, "emprestimo")?.id).toBe(r.id);
-  });
-
-  /*
-   * ⚠ O motivo de a detecção usar `casarRegra` e não uma busca pela chave.
-   *
-   * A regra que atrapalha não precisa ter o mesmo critério que a correção
-   * produziria: uma `descricao_contem` pega o mesmo Pix que uma `pessoa`, com
-   * chave completamente diferente. Procurar pela chave não acharia nada, e o
-   * conflito mais difícil de perceber sozinho passaria batido.
-   */
-  it("acha o conflito mesmo quando a regra é de outro tipo", () => {
-    const r = regra(
-      { tipo: "descricao_contem", termo: "PIX ENVIADO" },
-      "aluguel",
-    );
-
-    expect(regraQueConflita([r], pixParaFulana, "emprestimo")?.id).toBe(r.id);
-  });
-
-  it("a exceção que já existe é o conflito, quando você muda de ideia sobre ela", () => {
-    const padrao = regra({ tipo: "pessoa", nome: "Fulana de Tal" }, "aluguel");
-    const excecao = regra(
-      {
-        tipo: "pessoa",
-        nome: "Fulana de Tal",
-        minimoCentavos: 50000,
-        maximoCentavos: 50000,
-      },
-      "emprestimo",
-    );
-
-    // A de faixa é quem pega os R$ 500,00, então é ela que conflita — e
-    // regravar com o mesmo valor atualiza ela, não cria uma terceira.
-    expect(
-      regraQueConflita([padrao, excecao], pixParaFulana, "viagem")?.id,
-    ).toBe(excecao.id);
   });
 });

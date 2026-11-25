@@ -18,8 +18,6 @@ import {
  * (`references/architecture.md`, Thin Client / Fat Server).
  */
 
-export type { ResultadoDesfazer };
-
 /*
  * Envio inexistente, envio de outro dono e id malformado devolvem **a mesma**
  * frase — ver `respostaDoDesfazer.ts`, onde ela está sob teste.

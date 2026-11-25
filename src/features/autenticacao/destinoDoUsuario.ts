@@ -17,11 +17,11 @@ import {
  * da D7 existir. Mora em módulo próprio porque `destino-inicial.ts` é
  * `server-only` e o Vitest não o carrega.
  *
- * Recebe `Usuario`, não `userId` — não consulta nada, então não há como
- * usá-la para alcançar a conta alheia.
+ * Recebe os dados do usuário, não um `userId` — não consulta nada, então não há
+ * como usá-la para alcançar a conta alheia. E só pede o campo que lê.
  */
 export function destinoDoUsuario(
-  usuario: Usuario | null,
+  usuario: Pick<Usuario, "onboardingConcluidoEm"> | null,
   temSessao: boolean,
 ): DestinoInicial {
   if (usuario) {

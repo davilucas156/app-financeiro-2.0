@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
-import { rotuloDeMes } from "@/lib/mes";
+import { hrefDoComparativo } from "@/features/painel/navegar-entre-meses/hrefs";
+import { anoDoMes, rotuloDeMes } from "@/lib/mes";
 import type { MediaDoComparativo } from "./comparativo";
 
 /**
@@ -38,7 +39,8 @@ export function ChamadaDoComparativo({
   return (
     <Card className="mt-8 p-0">
       <Link
-        href="/comparativo"
+        // O ano do mês mostrado, como a aba faz: a frase fala dele.
+        href={hrefDoComparativo(anoDoMes(mes))}
         className="pressiona flex min-h-11 items-center gap-3 px-4 py-4 hover:bg-card2"
       >
         <span className="min-w-0 flex-1">

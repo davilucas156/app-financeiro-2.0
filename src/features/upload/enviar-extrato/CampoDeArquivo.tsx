@@ -1,5 +1,6 @@
 import { cn } from "@/lib/cn";
 import { ACCEPT_DO_INPUT, type CampoDeEnvio } from "@/features/upload/limites";
+import type { EstadoDoCampo } from "./estadoDoCampo";
 
 /**
  * Um campo de arquivo (tarefas B1 e D3).
@@ -11,8 +12,6 @@ import { ACCEPT_DO_INPUT, type CampoDeEnvio } from "@/features/upload/limites";
  * O componente continua **burro** — não valida, não lê o arquivo, não guarda
  * estado. Quem faz isso é o `FormularioDeEnvio`.
  */
-export type EstadoDoCampo = "vazio" | "escolhido" | "enviando" | "erro";
-
 export function CampoDeArquivo({
   nome,
   rotulo,

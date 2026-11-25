@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { garantirUsuario } from "@/features/autenticacao/garantir-usuario/garantirUsuario.service";
 import { formatoDeMesValido } from "@/lib/mes";
 import { declararRenda } from "./rendaDoMes.service";
+import { recusaDaRenda } from "./validarRenda";
 
 /**
  * Informar a renda de um mês (tarefa D2).
@@ -18,9 +19,6 @@ export type ResultadoDaRenda = { ok: true } | { ok: false; erro: string };
 
 export type EntradaDaRenda = { mes: string; centavos: number };
 
-/** O maior valor que ainda é digitação plausível: R$ 10 milhões. */
-const TETO_CENTAVOS = 1_000_000_000;
-
 export async function informarRenda(
   entrada: EntradaDaRenda,
 ): Promise<ResultadoDaRenda> {
@@ -32,23 +30,8 @@ export async function informarRenda(
     return { ok: false, erro: "Mês inválido. Recarregue a tela." };
   }
 
-  if (!Number.isInteger(entrada.centavos) || entrada.centavos < 0) {
-    return { ok: false, erro: "Escreva um valor válido." };
-  }
-
-  /*
-   * O teto não é regra de negócio, é defesa contra dedo escorregado.
-   *
-   * Um zero a mais na renda divide todas as metas por dez e o painel fica
-   * plausível — nenhuma barra estoura, tudo parece sob controle. É o erro
-   * silencioso que esta tela existe para não cometer.
-   */
-  if (entrada.centavos > TETO_CENTAVOS) {
-    return {
-      ok: false,
-      erro: "Esse valor parece alto demais. Confira antes de salvar.",
-    };
-  }
+  const recusa = recusaDaRenda(entrada.centavos);
+  if (recusa !== null) return { ok: false, erro: recusa };
 
   try {
     await declararRenda(usuario.id, entrada.mes, entrada.centavos);

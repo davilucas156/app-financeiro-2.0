@@ -70,9 +70,7 @@ export function ResumoDaImportacao({ dados }: { dados: DadosDoResumo }) {
 
   return (
     <section aria-labelledby="resumo-da-importacao">
-      <SectionTitle>
-        <span id="resumo-da-importacao">Resultado</span>
-      </SectionTitle>
+      <SectionTitle id="resumo-da-importacao">Resultado</SectionTitle>
 
       <Card className="p-0">
         {/* Empilha no celular, vira colunas a partir de sm:. Três números

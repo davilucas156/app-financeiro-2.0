@@ -1,5 +1,5 @@
 import { rotuloDeOrigem } from "@/features/upload/enviar-extrato/exibirEnvio";
-import { anoDoMes, nomeDoMes } from "@/lib/mes";
+import { anoDoMes, compararMes, nomeDoMes } from "@/lib/mes";
 import { contar } from "@/lib/plural";
 
 /**
@@ -130,7 +130,7 @@ export function oQueSaiDoMes(
 
   const transbordo = [...porMesAtingido.entries()]
     .map(([mesAtingido, lancamentos]) => ({ mes: mesAtingido, lancamentos }))
-    .sort((a, b) => a.mes.localeCompare(b.mes));
+    .sort((a, b) => compararMes(a.mes, b.mes));
 
   return { envios, noMes, transbordo, total };
 }

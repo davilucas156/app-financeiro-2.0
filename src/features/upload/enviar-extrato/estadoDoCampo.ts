@@ -1,4 +1,4 @@
-import type { EstadoDoCampo } from "@/features/upload/enviar-extrato/CampoDeArquivo";
+export type EstadoDoCampo = "vazio" | "escolhido" | "enviando" | "erro";
 
 /**
  * O estado visual de um campo de arquivo, a partir do que o formulário sabe.
@@ -16,7 +16,7 @@ export function estadoDoCampo({
   erro: string | null | undefined;
   enviando: boolean;
   /** Há um arquivo aceito neste campo. */
-  escolhido: unknown;
+  escolhido: object | null | undefined;
 }): EstadoDoCampo {
   if (erro) return "erro";
   if (enviando) return "enviando";

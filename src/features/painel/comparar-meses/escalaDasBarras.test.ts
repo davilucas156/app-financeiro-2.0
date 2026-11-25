@@ -36,6 +36,22 @@ describe("larguraEmPct", () => {
     expect(larguraEmPct(2, 3)).toBe(67);
   });
 
+  it.each([
+    ["valor negativo", -50, 100],
+    ["teto negativo", 50, -100],
+    ["teto NaN", 50, NaN],
+    ["valor NaN", NaN, 100],
+    ["valor infinito", Infinity, 100],
+    ["tudo zero", 0, 0],
+    ["valor abaixo de meio por cento", 1, 1000],
+  ])("devolve zero com %s", (_caso, valor, teto) => {
+    expect(larguraEmPct(valor, teto)).toBe(0);
+  });
+
+  it("meio por cento arredonda para 1", () => {
+    expect(larguraEmPct(1, 200)).toBe(1);
+  });
+
   /* A média pode passar do maior mês; a barra não pode sair do trilho. */
   it("trava em 100 quando o valor passa do teto", () => {
     expect(larguraEmPct(150, 100)).toBe(100);
@@ -55,6 +71,10 @@ describe("maiorValorDaTela", () => {
 });
 
 describe("anosDaSerie", () => {
+  it("sem linha nenhuma, não há ano", () => {
+    expect(anosDaSerie([])).toBe(0);
+  });
+
   it("conta um ano quando a série fica dentro dele", () => {
     const linhas = [linha([valor("2026-01", 1), valor("2026-06", 2)])];
 

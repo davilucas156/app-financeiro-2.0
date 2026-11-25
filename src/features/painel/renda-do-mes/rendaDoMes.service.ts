@@ -11,8 +11,6 @@ import type { RendaDeclarada } from "./rendaDeclarada";
  * (`references/architecture.md`, Thin Client / Fat Server).
  */
 
-export type { RendaDeclarada };
-
 /**
  * A renda que vale para `mes` — a dele, ou a do mês declarado mais recente
  * antes dele.

@@ -43,7 +43,7 @@ export type TemaEfetivo = "escuro" | "claro";
  * sem ele ter pedido nada. Mudança de aparência que ninguém pediu se lê como
  * defeito, não como funcionalidade.
  */
-export const TEMA_PADRAO: Tema = "escuro";
+export const TEMA_PADRAO: TemaEfetivo = "escuro";
 
 export const COOKIE_DO_TEMA = "tema";
 

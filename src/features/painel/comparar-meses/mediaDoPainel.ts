@@ -19,8 +19,10 @@ import {
  *
  * A `/comparativo` recorta o histórico pelo ano antes de comparar; recortar só
  * de um lado reintroduziria exatamente essa divergência. Por isso a composição
- * "recortar pelo ano do mês de referência, depois tirar a média" mora aqui, num
- * lugar só, com teste — e não solta na rota.
+ * "recortar pelo ano do mês de referência, depois tirar a média" mora aqui, com
+ * teste. ⚠ A `/comparativo` **não** chama esta função: ela compõe `mesesDoAno` +
+ * `compararMeses` à mão, com o ano do `?ano=`. As duas só coincidem no ano
+ * padrão.
  *
  * ⚠ **Recebe `cobertura`, a consulta barata.** Não volte a alimentar esta
  * função com `historicoDosMeses` na página do painel.

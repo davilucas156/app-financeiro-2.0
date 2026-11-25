@@ -27,20 +27,12 @@ export async function criarEUsarAqui(entrada: {
 
   const usuario = await garantirUsuario();
 
+  let resultado: ResultadoDeCriarEClassificar;
+
+  // Só a gravação no `try`: uma falha depois dela não pode dizer "nada foi
+  // salvo".
   try {
-    const resultado = await criarEClassificar(usuario.id, entrada);
-
-    if (resultado.ok) {
-      // A revisão avança sozinha: o que foi decidido some da fila. O painel
-      // ganhou uma categoria e perdeu uma pendência; a `/categorias` ganhou
-      // uma linha; o upload conta pendências.
-      revalidatePath("/revisao");
-      revalidatePath("/dashboard");
-      revalidatePath("/upload");
-      revalidatePath("/categorias");
-    }
-
-    return resultado;
+    resultado = await criarEClassificar(usuario.id, entrada);
   } catch (erro) {
     console.error("[revisao] falha ao criar e classificar", erro);
     return {
@@ -48,4 +40,16 @@ export async function criarEUsarAqui(entrada: {
       erro: "Não conseguimos criar. Nada foi salvo — tente de novo.",
     };
   }
+
+  if (resultado.ok) {
+    // A revisão avança sozinha: o que foi decidido some da fila. O painel
+    // ganhou uma categoria e perdeu uma pendência; a `/categorias` ganhou
+    // uma linha; o upload conta pendências.
+    revalidatePath("/revisao");
+    revalidatePath("/dashboard");
+    revalidatePath("/upload");
+    revalidatePath("/categorias");
+  }
+
+  return resultado;
 }

@@ -110,7 +110,13 @@ export const COBERTURA_CONFIAVEL_PCT = 90;
  * se cala antes de chegar aqui.
  */
 export function coberturaConfiavel(cobertura: Cobertura): boolean {
-  return (
-    cobertura.saiuPct !== null && cobertura.saiuPct >= COBERTURA_CONFIAVEL_PCT
-  );
+  return pctConfiavel(cobertura.saiuPct);
+}
+
+/**
+ * A mesma régua para quem só tem o percentual do que saiu — é o caso do
+ * comparativo, que não carrega a `Cobertura` inteira de cada mês.
+ */
+export function pctConfiavel(saiuPct: number | null): boolean {
+  return saiuPct !== null && saiuPct >= COBERTURA_CONFIAVEL_PCT;
 }

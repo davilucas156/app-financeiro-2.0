@@ -43,18 +43,12 @@ export async function decidir(
     return { ok: false, erro: "Não entendi essa decisão. Recarregue a tela." };
   }
 
+  let resultado: ResultadoDaDecisao;
+
+  // Só a gravação no `try`: uma falha depois dela não pode dizer "nada foi
+  // alterado".
   try {
-    const resultado = await decidirLancamento(usuario.id, decisao);
-
-    if (resultado.ok) {
-      // A revisão avança sozinha: o que foi decidido some da fila, e o
-      // próximo pendente vira o primeiro. Painel e upload contam pendências.
-      revalidatePath("/revisao");
-      revalidatePath("/dashboard");
-      revalidatePath("/upload");
-    }
-
-    return resultado;
+    resultado = await decidirLancamento(usuario.id, decisao);
   } catch (erro) {
     // `CHECK` estourado é erro do app, não da escolha: "tente de novo" faria a
     // pessoa repetir um toque que vai falhar do mesmo jeito.
@@ -72,6 +66,16 @@ export async function decidir(
       erro: "Não conseguimos gravar. Nada foi alterado — tente de novo.",
     };
   }
+
+  if (resultado.ok) {
+    // A revisão avança sozinha: o que foi decidido some da fila, e o próximo
+    // pendente vira o primeiro. Painel e upload contam pendências.
+    revalidatePath("/revisao");
+    revalidatePath("/dashboard");
+    revalidatePath("/upload");
+  }
+
+  return resultado;
 }
 
 /**

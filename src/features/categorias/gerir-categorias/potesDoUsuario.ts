@@ -31,5 +31,5 @@ export function potesDoUsuario(userId: string): Promise<PoteNaGestao[]> {
     })
     .from(buckets)
     .where(eq(buckets.userId, userId))
-    .orderBy(asc(buckets.ordem));
+    .orderBy(asc(buckets.ordem), asc(buckets.id));
 }

@@ -13,9 +13,7 @@ import { LinhaDeEnvio } from "@/features/upload/enviar-extrato/LinhaDeEnvio";
 export function MesesImportados({ envios }: { envios: EnvioExibido[] }) {
   return (
     <section aria-labelledby="meses-importados">
-      <SectionTitle>
-        <span id="meses-importados">Já importados</span>
-      </SectionTitle>
+      <SectionTitle id="meses-importados">Já importados</SectionTitle>
 
       {envios.length === 0 ? (
         <EstadoVazio

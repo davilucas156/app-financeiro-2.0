@@ -9,7 +9,10 @@
  * ele traz `server-only`, `auth()` e banco) e as telas concordem.
  */
 export const ROTA_ENTRAR = "/entrar";
-export const ROTA_ACESSO_NEGADO = "/cadastrar?acesso=negado";
+const PARAM_ACESSO = "acesso";
+const VALOR_NEGADO = "negado";
+export const ROTA_ACESSO_NEGADO =
+  `/cadastrar?${PARAM_ACESSO}=${VALOR_NEGADO}` as const;
 export const ROTA_BEM_VINDO = "/bem-vindo";
 export const ROTA_PAINEL = "/dashboard";
 /** A tela que ensina a pegar o extrato; fica aqui com as outras rotas do fluxo inicial. */
@@ -28,5 +31,5 @@ export type DestinoInicial =
  * valor, parâmetro repetido) é `false`.
  */
 export function foiRecusado(acesso: string | string[] | undefined): boolean {
-  return acesso === "negado";
+  return acesso === VALOR_NEGADO;
 }

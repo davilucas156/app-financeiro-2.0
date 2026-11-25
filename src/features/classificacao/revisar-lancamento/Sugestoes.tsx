@@ -40,9 +40,7 @@ export function Sugestoes({
 
   return (
     <section aria-labelledby="sugestoes">
-      <SectionTitle>
-        <span id="sugestoes">Sugestões</span>
-      </SectionTitle>
+      <SectionTitle id="sugestoes">Sugestões</SectionTitle>
 
       <ul className="space-y-2">
         {sugestoes.map((s) => {

@@ -3,6 +3,16 @@ import { bancosDeCodigo } from "./bancosDeCodigo";
 import { FORMATOS } from "./formatos";
 
 describe("bancosDeCodigo", () => {
+  /*
+   * ⚠ Trava a lista de propósito: os outros testes derivam o esperado de
+   * `FORMATOS`, e passariam com ele vazio. Banco novo muda esta linha — e é a
+   * hora de escrever os passos dele na `/passos`.
+   */
+  it("hoje o app lê de fábrica só o Banco Inter", () => {
+    expect(FORMATOS.length).toBeGreaterThan(0);
+    expect(bancosDeCodigo().map((b) => b.banco)).toEqual(["Banco Inter"]);
+  });
+
   it("lista os bancos em ordem alfabética pt-BR", () => {
     const bancos = bancosDeCodigo().map((b) => b.banco);
 

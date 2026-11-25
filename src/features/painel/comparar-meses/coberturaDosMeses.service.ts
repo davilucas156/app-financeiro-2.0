@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { transactions } from "@/db/schema";
 import { getDb } from "@/lib/db";
+import { compararMes } from "@/lib/mes";
 import { porcentagemDaCobertura } from "@/features/painel/somar-o-mes/cobertura";
 import type { MesComCobertura } from "./comparativo";
 
@@ -69,5 +70,5 @@ export async function coberturaDosMeses(
         m.saiuCentavos,
       ),
     }))
-    .sort((a, b) => a.mes.localeCompare(b.mes));
+    .sort((a, b) => compararMes(a.mes, b.mes));
 }

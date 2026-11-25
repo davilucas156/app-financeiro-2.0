@@ -95,8 +95,11 @@ describe("o cartão e a barra do mesmo pote, no mesmo ano", () => {
       compararMeses(mesesDoAno(HISTORICO, "2025"), "2025-12").linhas,
     );
 
-    expect(de2026.every((c) => c.temMesPoucoClassificado)).toBe(true);
-    expect(de2025.some((c) => c.temMesPoucoClassificado)).toBe(false);
+    const temMesPouco = (c: (typeof de2026)[number]) =>
+      c.serie.some((v) => !v.confiavel);
+
+    expect(de2026.every(temMesPouco)).toBe(true);
+    expect(de2025.some(temMesPouco)).toBe(false);
   });
 
   /*

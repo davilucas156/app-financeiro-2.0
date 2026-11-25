@@ -2,10 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { garantirUsuario } from "@/features/autenticacao/garantir-usuario/garantirUsuario.service";
-import {
-  desfazerImportacao,
-  type ResultadoDesfazer,
-} from "@/features/upload/desfazer-envio/desfazerEnvio.service";
+import { desfazerImportacao } from "@/features/upload/desfazer-envio/desfazerEnvio.service";
+import type { ResultadoDesfazer } from "@/features/upload/desfazer-envio/respostaDoDesfazer";
 
 /**
  * O que o botão "Apagar" da confirmação chama (tarefa D5).
