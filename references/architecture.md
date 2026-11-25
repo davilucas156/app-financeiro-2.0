@@ -88,21 +88,37 @@ Cada página organiza seus comportamentos em subpastas isoladas dentro de
 `src/features/`:
 
 ```
-src/features/
+src/features/                        # o que hoje existe; `ls` diz a verdade
+├── ajuda/
+├── aparencia/
+│   ├── clerk/
+│   ├── escolher-letra/
+│   ├── escolher-tema/
+│   ├── letra/
+│   ├── preferencia/                 # a gravação do cookie de aparência
+│   └── tema/
 ├── autenticacao/
+│   ├── cadastrar-usuario/
 │   ├── fazer-login/
-│   └── cadastrar-usuario/
-├── upload-extrato/
-│   ├── enviar-csv/
-│   └── parsear-csv/
+│   ├── garantir-usuario/
+│   └── sincronizar-usuario/
+├── categorias/
 ├── classificacao/
-│   ├── aplicar-regras/               # motor determinístico
-│   ├── sugerir-via-llm/              # fallback Anthropic
-│   └── criar-regra-a-partir-de-correcao/
-├── revisao-transacoes/
-│   ├── revisar-transacao/
-│   └── confirmar-mes/
-└── painel/                          # o que hoje existe; `ls` diz a verdade
+│   ├── classificar-importacao/
+│   ├── gerir-regras/
+│   ├── motor/                       # motor determinístico
+│   ├── revisar-lancamento/
+│   └── semear-regras/
+├── onboarding/
+├── shell/
+├── upload/
+│   ├── desfazer-envio/
+│   ├── enviar-extrato/
+│   ├── formatos-do-usuario/
+│   ├── importar-extrato/
+│   └── ler-arquivo/
+└── painel/
+    ├── ajustar-varios-meses/
     ├── comparar-meses/
     ├── fora-da-conta/
     ├── navegar-entre-meses/
@@ -151,6 +167,13 @@ Aplicações específicas deste projeto:
    totais de pote nem decide categoria.
 5. Validação no front-end é aceitável só como UX (feedback rápido), sempre
    duplicada no servidor.
+
+**A exceção é a aparência** (tema e tamanho da letra). A preferência é do
+aparelho, não da conta, e precisa funcionar em `/entrar`: as actions não chamam
+`garantirUsuario()`, só validam o valor e gravam um cookie
+(`src/features/aparencia/preferencia/`; os valores da letra em
+`src/features/aparencia/letra/`). O cliente aplica a troca no ato, antes da
+action. Não há dado de usuário envolvido.
 
 ## Testes
 
@@ -371,6 +394,9 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
   variantes `green` | `gold` | `blue` | `dim`. As coloridas levam o ponto `●`
   (decorativo, `aria-hidden`); `dim` não leva.
 - **`SectionTitle`** — `src/components/ui/SectionTitle.tsx` — rótulo + régua.
+  O texto sai num `<h2>` que não quebra linha. `className` ajusta a margem (o
+  padrão é `mt-7 mb-4`) e `id` vai no `<h2>`, para o `aria-labelledby` da seção
+  — não embrulhe o texto num `<span id>`.
 - **`Button`** — `src/components/ui/Button.tsx` — `primary` | `secondary`,
   altura mínima de 44px (alvo de toque), `type="button"` por padrão e
   `loading` que desabilita o elemento (duplo toque não dispara duas vezes).
@@ -467,6 +493,22 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
     opostas dentro do pote do mês. **Só avisa**: os dois continuam somando.
   - Em uma frase: um decide na importação e tira o par do cálculo; o outro roda
     no painel, não tira nada, e só aponta.
+- **`excluido` tem três tipos — use `tipoDoExcluido()`**
+  (`src/features/painel/fora-da-conta/foraDaConta.ts`), não `parDe === null`:
+  - `fatura` (`par_de` nulo): pagamento de fatura. **Nunca volta.**
+  - `repasse` (`par_de` preenchido): par anulado. Volta com o outro lado.
+  - `voce` (`tirado_por_voce_em` preenchido): você tirou, pela `/revisao` ou pelo
+    ajuste em lote. Volta sozinho, na categoria que tinha. **Quem tira um
+    lançamento de `excluido` zera `tirado_por_voce_em` na mesma gravação** — o
+    `transactions_tirado_por_voce_ck` recusa o contrário (`trazerDeVolta`,
+    `desfazerDecisao`, `desfazerAjuste`).
+- **Ajuste em vários meses** — `src/features/painel/ajustar-varios-meses/`
+  (spec 18). Regras puras em `ajuste.ts` (a porta do que vem do cliente:
+  `lerSelecao`/`lerPedido`); a prévia e o "Aplicar" leem pela **mesma consulta**
+  (`lancamentosDoAjuste`) e a soma é `valorDoAjuste`, que usa o `entradaNaoAbate`
+  do painel. O "Desfazer" não recebe estado do cliente: lê `ajuste_em_lote`
+  (uma linha por usuário, como o `decision_undo`). **É a única operação que
+  reescreve o passado de propósito**, e não toca em `classification_rules`.
 - **Limites de envio** — `src/features/upload/limites.ts` — `EXTENSOES_ACEITAS`
   (`as const`), `ACCEPT_DO_INPUT` (o `accept` do input), `LIMITE_EM_TEXTO` e
   `recusar()`, que devolve a mensagem ou `null`. **Cliente e servidor usam a
@@ -522,10 +564,13 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
   assunto do e-mail de acesso e `<title>`. As páginas passam só o prefixo
   (`title: "Painel"`); o `title.template` do `layout.tsx` acrescenta o nome.
 - **`mediaDoPainel()`** — `src/features/painel/comparar-meses/mediaDoPainel.ts` —
-  a média da frase do painel, recortada pelo ano como a `/comparativo`. Painel e
-  comparativo recortam igual por construção. Recebe `cobertura`, não o histórico caro.
+  a média da frase do painel, recortada pelo ano como a `/comparativo`. As duas
+  recortam igual **no ano padrão**: a `/comparativo` não chama esta função, ela
+  compõe `mesesDoAno` + `compararMeses` com o ano do `?ano=`. Recebe
+  `cobertura`, não o histórico caro.
 - **`PoteDoComparativo`** — `src/features/painel/comparar-meses/poteDoComparativo.ts`
-  — `Pick` de `PoteNoPainel` (id, nome, emoji, cor). Não redefina o pote à mão.
+  — `Pick` de `PoteNoPainel` (id, slug, nome, emoji, cor). Não redefina o pote à
+  mão.
 - **`anoAnteriorDe()`** (com `anosDoHistorico`, `anoEscolhido`, `mesesDoAno`) —
   `src/features/painel/comparar-meses/anoDoComparativo.ts` — o recorte por ano.
   Passar só os meses de um ano recorta a tela inteira.

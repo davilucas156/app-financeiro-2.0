@@ -1,6 +1,6 @@
 # Estado do projeto — o que o app é hoje
 
-**Atualizado em:** 31/08/2026, com as specs 06 a 15 no ar
+**Atualizado em:** 23/11/2026, com as specs 06 a 15 no ar e a 18 implementada (migração 0013 aplicada no banco do `.env.local`; código ainda não publicado)
 **Contra:** `readme.md`, o pedido original
 **Para quê:** o `readme.md` é de antes de existir código. Seis specs depois,
 várias decisões dele foram revistas **de propósito** e com motivo registrado.
@@ -133,7 +133,7 @@ pessoas.
 | `/regras`               | Ver, corrigir e apagar o que o motor aprendeu                   | 03      |
 | `/dashboard`            | Veredito, potes com insight, comparativo, e **remover um mês inteiro** | 04, 06 e 14 |
 | `/categorias`           | Criar, renomear, mover e apagar categoria (recolhível por pote), e **a meta de cada pote** | 05, 09 e 13 |
-| `/comparativo`          | Os potes mês a mês num ano, com os cartões de topo              | 09 e 12 |
+| `/comparativo`          | Os potes mês a mês num ano, com os cartões de topo; **cada mês é um link para o painel daquele mês e pote**, e cada pote tem **"Ajustar vários meses"** | 09, 12 e 18 |
 | `/configuracoes`        | Aparência (escuro/claro/sistema) e tamanho da letra             | 08 e 10 |
 | `/passos`               | Como pegar o extrato no banco                                   | 09      |
 
@@ -142,6 +142,31 @@ pessoas.
 > arquivo errou. O painel remove **um mês** — a unidade é como o erro aparece,
 > e ele apaga os envios que formaram aquele mês (spec 14, Descoberta 4: deixar a
 > linha de `imports` viva trancaria o reenvio do arquivo corrigido).
+
+## Corrigir o passado em vários meses (spec 18)
+
+✅ **O ajuste em vários meses** move, ou tira do cálculo, **uma categoria
+inteira** nos meses que você marcar, com prévia e **desfazer do último ajuste**.
+Reescreve o passado **de propósito** — é a exceção explícita ao "mexer na regra
+não reescreve o passado" — e **não muda as regras**: os próximos extratos
+continuam como estavam.
+
+| O quê | Como |
+| --- | --- |
+| Prévia | `preverAjuste` — só leitura, **a mesma soma do painel** (`valorDoAjuste`) |
+| Aplicar | `aplicarAjuste` — transação única; recusa se a contagem da prévia mudou |
+| Desfazer | `desfazerAjuste` — lê `ajuste_em_lote` (uma linha por usuário), sem estado vindo do cliente |
+| Terceiro tipo de `excluido` | `transactions.tirado_por_voce_em` — **migração 0013** |
+
+⚠ **`excluido` tem três tipos**, e a tela os separa por `tipoDoExcluido`:
+pagamento de fatura (não volta), repasse anulado (volta com o par) e **o que você
+tirou** (volta sozinho, na categoria que tinha). Antes da spec 18, o terceiro era
+descrito como pagamento de fatura.
+
+⚠ **A migração 0013 foi aplicada em 23/11/2026** (`npm run db:migrate`, com o
+"pode" do Davi), no banco que o `.env.local` aponta. Se esse for o de produção,
+o código antigo segue funcionando (a coluna é nula e aditiva); o código novo
+só deve subir **depois** da migração, porque lê a coluna nova.
 
 ## Instalável no celular
 
