@@ -168,6 +168,21 @@ descrito como pagamento de fatura.
 o código antigo segue funcionando (a coluna é nula e aditiva); o código novo
 só deve subir **depois** da migração, porque lê a coluna nova.
 
+## O "Voltar" da revisão não pisa em escolha mais nova
+
+⚠ **A migração 0014 foi aplicada em 24/11/2026** (autorizada pelo Davi), no mesmo
+banco. Acrescenta `decision_undo.decidido_em` e `status_depois`, nulas e
+aditivas, pela mesma regra da 0013: o código novo só sobe depois dela.
+
+A decisão guarda como **deixou** o lançamento, e o "Voltar" só restaura se ele
+ainda estiver assim (`aindaComoADecisaoDeixou`, em `desfazer.ts`). Se um ajuste
+em vários meses, um "trazer de volta" ou uma categoria apagada mexeu nele
+depois, o botão recusa sem gravar nada. Sombra anterior às colunas não tem com o
+que comparar e é restaurada como antes.
+
+A barra de progresso da `/revisao` saiu: ela ficava sempre em 0%. A tela diz
+"faltam N".
+
 ## Instalável no celular
 
 ✅ **spec 07.** Manifesto, ícone de seis potes na tela inicial, barra de status
