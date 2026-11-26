@@ -10,6 +10,7 @@ import { paraGrade, type Dialeto } from "@/features/upload/ler-arquivo/grade";
 import {
   paraCentavos,
   paraDataISO,
+  paraParcela,
 } from "@/features/upload/ler-arquivo/lancamentos";
 
 /**
@@ -251,7 +252,8 @@ function acharTipo(
 ): number {
   for (let c = 0; c < largura; c++) {
     if (usadas.has(c)) continue;
-    if (dados.some((l) => /\d+\s*\/\s*\d+/.test(l[c] ?? ""))) return c;
+    // A mesma leitura de parcela da importação — ver o aviso em `paraParcela`.
+    if (dados.some((l) => paraParcela(l[c] ?? null) !== null)) return c;
   }
   return -1;
 }

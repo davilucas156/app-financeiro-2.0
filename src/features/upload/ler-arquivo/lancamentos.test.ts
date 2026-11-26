@@ -113,6 +113,25 @@ describe("paraParcela", () => {
     expect(paraParcela("Parcela 2/6")).toBe("2/6");
   });
 
+  it("não corta um número comprido para fabricar uma parcela", () => {
+    expect(paraParcela("pedido 12345/2")).toBeNull();
+    expect(paraParcela("pedido 2/123456")).toBeNull();
+  });
+
+  /*
+   * ⚠ A célula vem do arquivo enviado. Sem limite nos quantificadores, uma só
+   * com dígitos e sem barra custava tempo quadrático: segundos com dezenas de
+   * milhares de caracteres, e o arquivo pode ter 2 MB.
+   */
+  it("uma célula enorme só de dígitos não trava a leitura", () => {
+    const celula = "1".repeat(100_000);
+    const antes = performance.now();
+
+    expect(paraParcela(celula)).toBeNull();
+    expect(paraParcela(`${celula}${" ".repeat(100_000)}x`)).toBeNull();
+    expect(performance.now() - antes).toBeLessThan(1_000);
+  });
+
   it("compra à vista não tem parcela", () => {
     expect(paraParcela("Compra à vista")).toBeNull();
     expect(paraParcela(null)).toBeNull();

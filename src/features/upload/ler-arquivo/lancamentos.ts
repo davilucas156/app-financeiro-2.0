@@ -203,10 +203,18 @@ export function paraDataISO(
   return iso;
 }
 
+/**
+ * ⚠ **Todo quantificador tem teto**, e é o que impede uma célula enorme do
+ * arquivo de travar o servidor: com `\d+` e sem âncora, uma sequência longa de
+ * dígitos sem barra custava tempo quadrático. As duas bordas (`(?<!\d)` e
+ * `(?!\d)`) fazem um número comprido demais não casar, em vez de casar cortado.
+ */
+const PARCELA = /(?<!\d)(\d{1,4})\s{0,3}\/\s{0,3}(\d{1,4})(?!\d)/;
+
 /** `"Parcela 4/12"` → `"4/12"`. `"Compra à vista"` → `null`. */
 export function paraParcela(tipo: string | null): string | null {
   if (!tipo) return null;
-  const casou = /(\d+)\s*\/\s*(\d+)/.exec(tipo);
+  const casou = PARCELA.exec(tipo);
   return casou ? `${casou[1]}/${casou[2]}` : null;
 }
 
