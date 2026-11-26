@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { formatoDeMesValido } from "@/lib/mes";
 import {
@@ -367,7 +367,8 @@ export async function importarExtrato(
 }
 
 /**
- * Os lançamentos já gravados que podem fechar par com os que estão chegando.
+ * Os lançamentos já gravados na vizinhança dos que estão chegando — é entre
+ * eles que o par que atravessa o envio é procurado.
  *
  * ## Por que uma consulta a mais
  *
@@ -380,16 +381,15 @@ export async function importarExtrato(
  * ## O recorte
  *
  * **A janela, e não o mês.** O intervalo sai das datas que chegaram, esticado
- * dos dois lados pela mesma constante que o pareamento usa — se ela mudar, a
- * consulta acompanha sozinha. Ler o mês inteiro traria linhas que o
- * pareamento descartaria de qualquer jeito.
+ * dos dois lados por **duas** vezes a constante que o pareamento usa — se ela
+ * mudar, a consulta acompanha sozinha. Uma janela alcança o candidato; a outra,
+ * quem já aponta para ele.
  *
- * **Sem os excluídos**, que é o mesmo `elegivel` do outro lado: pagamento de
- * fatura já é passagem reconhecida, e casar ele com outra coisa seria pedir
- * uma decisão sobre algo já decidido.
- *
- * **Sem quem já tem par**, senão um lançamento antigo fecharia um segundo par
- * com o arquivo novo e a mesma quantia apareceria em dois lugares.
+ * ⚠ **Sem filtro de status nem de `parDe`, de propósito.** Quem pode fechar par
+ * é decidido em `prepararLancamentos`, que precisa ver também os excluídos e
+ * os que já têm par: no par entre envios o lado antigo fica sem marca, e só
+ * quem aponta para ele conta que ele já foi usado. Filtrar aqui apagaria essa
+ * evidência.
  */
 async function vizinhosJaGravados(
   db: ReturnType<typeof getDb>,
@@ -401,11 +401,11 @@ async function vizinhosJaGravados(
 
   const de = comDeslocamento(
     datas.reduce((a, b) => (a < b ? a : b)),
-    -JANELA_DE_PAR_EM_DIAS,
+    -2 * JANELA_DE_PAR_EM_DIAS,
   );
   const ate = comDeslocamento(
     datas.reduce((a, b) => (a > b ? a : b)),
-    JANELA_DE_PAR_EM_DIAS,
+    2 * JANELA_DE_PAR_EM_DIAS,
   );
 
   return db
@@ -415,6 +415,8 @@ async function vizinhosJaGravados(
       direcao: transactions.direcao,
       valorCentavos: transactions.valorCentavos,
       impressao: transactions.impressao,
+      status: transactions.status,
+      parDe: transactions.parDe,
     })
     .from(transactions)
     .where(
@@ -422,8 +424,6 @@ async function vizinhosJaGravados(
         eq(transactions.userId, userId),
         gte(transactions.data, de),
         lte(transactions.data, ate),
-        ne(transactions.status, "excluido"),
-        isNull(transactions.parDe),
       ),
     );
 }

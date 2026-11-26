@@ -367,6 +367,10 @@ export const transactions = pgTable(
      * Na hora de inserir, o outro lado ainda não tem `id`. A impressão resolve
      * sem exigir duas passadas de escrita, e é estável: sai idêntica se o
      * arquivo for reimportado.
+     *
+     * ⚠ **Não quer dizer "está anulado"** — isso é o `status`. Quer dizer "já
+     * teve par", e sobrevive ao "trazer de volta" para a importação não
+     * anular o mesmo lançamento de novo.
      */
     parDe: text("par_de"),
 

@@ -619,6 +619,14 @@ perderia um lançamento real por causa do primeiro.
   horário que não existe no extrato, e o fuso moveria o lançamento de dia.
 - **`par_de` guarda a impressão, não um id**: na hora de inserir, o outro lado
   do par ainda não tem `id`.
+- ⚠ **Cada lançamento entra em um par só, também entre envios.** `par_de`
+  preenchido quer dizer "já teve par", e **não** "está anulado" (isso é o
+  `status`): o "trazer de volta" não o apaga. Quem decide quem ainda pode
+  parear é `prepararLancamentos` (`ler-arquivo/preparar.ts`), que recebe
+  **todos** os vizinhos gravados, até duas janelas para cada lado. Não filtre
+  por `status` nem por `par_de` na consulta: o lado antigo de um par entre
+  envios e a saída de um repasse próprio ficam sem marca, e só quem aponta para
+  eles conta que já foram usados.
 - **`text` + `check` em vez de `enum` do Postgres**: acrescentar valor a um
   `enum` exige `ALTER TYPE`, e a spec de classificação vai acrescentar status.
 - **Apagar categoria faz `set null`, não `cascade`** — apagar uma categoria não

@@ -475,6 +475,8 @@ describe("transferência entre contas suas", () => {
       direcao: "saida",
       valorCentavos: 30_000,
       impressao: "antigo",
+      status: "importado",
+      parDe: null,
       ...p,
     });
 
@@ -556,6 +558,8 @@ describe("par com o que já está gravado", () => {
     direcao: "entrada",
     valorCentavos: 6000,
     impressao: "antigo",
+    status: "importado",
+    parDe: null,
     ...p,
   });
 
@@ -698,5 +702,221 @@ describe("par com o que já está gravado", () => {
 
     expect(pagamento.marcacao).toBe("excluido");
     expect(pagamento.parDe).toBeNull();
+  });
+});
+
+/**
+ * Cada lançamento entra em **um** par só — e isso vale também entre envios.
+ *
+ * Quebrar esta regra tira da conta do mês dinheiro que existiu de verdade.
+ */
+describe("um par só, também entre envios", () => {
+  const TITULAR = "Fulano Beltrano da Silva";
+
+  const salvo = (p: Partial<LancamentoSalvo> = {}): LancamentoSalvo => ({
+    descricao: "PIX ENVIADO TERCEIRO",
+    data: "2026-05-28",
+    direcao: "saida",
+    valorCentavos: 10_000,
+    impressao: "antiga",
+    status: "importado",
+    parDe: null,
+    ...p,
+  });
+
+  const entrada = (p: Partial<Lancamento> = {}) =>
+    lancamento({
+      data: "2026-06-02",
+      direcao: "entrada",
+      valorCentavos: 10_000,
+      descricao: "PIX RECEBIDO OUTRO",
+      linha: 2,
+      ...p,
+    });
+
+  const preparar = (
+    lancamentos: Lancamento[],
+    jaNoBanco: LancamentoSalvo[],
+    titular: string | null = null,
+  ) =>
+    prepararLancamentos(
+      [{ origem: "csv_conta", lancamentos }],
+      jaNoBanco,
+      titular,
+    );
+
+  it("o antigo que já fechou par num envio anterior não fecha outro", () => {
+    // No par entre envios só o lado novo recebe `parDe`: o antigo continua
+    // sem marca nenhuma, e só quem aponta para ele denuncia o par.
+    const jaFechou = salvo({
+      impressao: "do-envio-anterior",
+      data: "2026-06-01",
+      direcao: "entrada",
+      status: "excluido",
+      parDe: "antiga",
+    });
+
+    const [nova] = preparar([entrada()], [salvo(), jaFechou]);
+
+    expect(nova.marcacao).toBe("normal");
+    expect(nova.parDe).toBeNull();
+  });
+
+  it("vale mesmo quando quem aponta está fora da janela do lançamento novo", () => {
+    const jaFechou = salvo({
+      impressao: "longe",
+      data: "2026-05-22",
+      direcao: "entrada",
+      status: "excluido",
+      parDe: "antiga",
+    });
+
+    const [nova] = preparar(
+      [entrada({ data: "2026-06-03" })],
+      [salvo(), jaFechou],
+    );
+
+    expect(nova.marcacao).toBe("normal");
+  });
+
+  it("a saída mantida de um repasse próprio não fecha par com o histórico", () => {
+    // A entrada própria sai e o aporte fica. Sem lembrar que o aporte já foi
+    // usado, a segunda passada o anulava contra um Pix antigo de terceiro.
+    const antigaDeTerceiro = salvo({ direcao: "entrada", data: "2026-05-30" });
+
+    const [propria, aporte] = preparar(
+      [
+        entrada({ descricao: "Pix Fulano Beltrano Silva" }),
+        lancamento({
+          data: "2026-06-02",
+          direcao: "saida",
+          valorCentavos: 10_000,
+          descricao: "APLICACAO CORRETORA",
+          linha: 3,
+        }),
+      ],
+      [antigaDeTerceiro],
+      TITULAR,
+    );
+
+    expect(propria.parDe).toBe(aporte.impressao);
+    expect(aporte.marcacao).toBe("normal");
+    expect(aporte.parDe).toBeNull();
+  });
+
+  it("a saída mantida de um repasse próprio já gravado não fecha outro", () => {
+    const propriaGravada = salvo({
+      impressao: "propria",
+      direcao: "entrada",
+      status: "excluido",
+      parDe: "antiga",
+    });
+
+    const [nova] = preparar([entrada()], [salvo(), propriaGravada]);
+
+    expect(nova.marcacao).toBe("normal");
+  });
+
+  /*
+   * Arquivos com período sobreposto: a linha repetida cai no
+   * `on conflict do nothing`. Se ela fechasse par com uma nova, só a nova
+   * seria gravada — como excluída, por causa de uma linha que nem entrou.
+   */
+  it("a linha que já está gravada não fecha par com uma nova", () => {
+    const linhaRepetida = lancamento({
+      data: "2026-06-01",
+      direcao: "saida",
+      valorCentavos: 10_000,
+      descricao: "PIX ENVIADO TERCEIRO",
+      linha: 2,
+    });
+    const gravada = salvo({
+      data: "2026-06-01",
+      impressao: impressaoDigital("csv_conta", linhaRepetida, 1),
+      status: "excluido",
+      parDe: "outra",
+    });
+
+    const [, nova] = preparar(
+      [linhaRepetida, entrada({ data: "2026-06-04", linha: 3 })],
+      [gravada],
+    );
+
+    expect(nova.marcacao).toBe("normal");
+    expect(nova.parDe).toBeNull();
+  });
+
+  it("gravada e ainda sem par, ela vale como histórico: só a nova sai", () => {
+    const linhaRepetida = lancamento({
+      data: "2026-06-01",
+      direcao: "saida",
+      valorCentavos: 10_000,
+      descricao: "PIX ENVIADO TERCEIRO",
+      linha: 2,
+    });
+    const impressao = impressaoDigital("csv_conta", linhaRepetida, 1);
+
+    const [repetida, nova] = preparar(
+      [linhaRepetida, entrada({ data: "2026-06-04", linha: 3 })],
+      [salvo({ data: "2026-06-01", impressao })],
+    );
+
+    expect(nova.parDe).toBe(impressao);
+    expect(repetida.marcacao).toBe("normal");
+    expect(repetida.parDe).toBeNull();
+  });
+
+  it("reenviado depois de apagado, não fecha par: o outro lado já aponta para ele", () => {
+    // Dois arquivos do mesmo envio viram dois envios, e dá para desfazer um só.
+    const apagada = lancamento({
+      data: "2026-06-01",
+      direcao: "saida",
+      valorCentavos: 10_000,
+      descricao: "PIX ENVIADO TERCEIRO",
+      linha: 2,
+    });
+    const quemAponta = salvo({
+      impressao: "ficou",
+      direcao: "entrada",
+      status: "excluido",
+      parDe: impressaoDigital("csv_conta", apagada, 1),
+    });
+
+    const [voltou, nova] = preparar(
+      [apagada, entrada({ data: "2026-06-02", linha: 3 })],
+      [quemAponta],
+    );
+
+    expect(voltou.marcacao).toBe("normal");
+    expect(nova.marcacao).toBe("normal");
+  });
+
+  /*
+   * O "trazer de volta" devolve o lançamento mantendo o `parDe`: é a marca de
+   * que você já disse que aquilo não era um repasse.
+   */
+  it("o que foi trazido de volta não é anulado de novo, nem o outro lado", () => {
+    const trazida = salvo({ status: "revisao_pendente", parDe: "outro-lado" });
+    const outroLado = salvo({
+      impressao: "outro-lado",
+      direcao: "entrada",
+      status: "revisao_pendente",
+      parDe: "antiga",
+    });
+
+    const [novaEntrada] = preparar([entrada()], [trazida, outroLado]);
+    const [novaSaida] = preparar(
+      [entrada({ direcao: "saida" })],
+      [trazida, outroLado],
+    );
+
+    expect(novaEntrada.marcacao).toBe("normal");
+    expect(novaSaida.marcacao).toBe("normal");
+  });
+
+  it("o excluído do histórico não é candidato", () => {
+    const [nova] = preparar([entrada()], [salvo({ status: "excluido" })]);
+
+    expect(nova.marcacao).toBe("normal");
   });
 });

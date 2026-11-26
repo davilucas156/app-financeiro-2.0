@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { StatusDoLancamento } from "@/db/schema";
 import {
   FORMATOS,
   type Formato,
@@ -71,12 +72,15 @@ export type EntradaDeArquivo = {
 };
 
 /**
- * Um lançamento que **já está gravado**, para o par que atravessa o envio.
+ * Um lançamento que **já está gravado**, na vizinhança do que está chegando.
  *
- * Só os quatro campos que o pareamento olha. A descrição não entra de
- * propósito: o par se reconhece por valor e data, nunca por texto — é o que
- * torna ele capaz de achar a devolução de um Pix que o banco descreveu de
- * outro jeito.
+ * ⚠ **Vêm todos, de qualquer status** — não só os candidatos a par. Quem já
+ * está gravado não pode fechar par como se fosse novo, e quem já teve par só
+ * se descobre olhando quem aponta para ele. A escolha dos candidatos é de
+ * `livresParaPar`, aqui, onde tem teste.
+ *
+ * O par se reconhece por valor e data, nunca por texto — é o que torna ele
+ * capaz de achar a devolução de um Pix que o banco descreveu de outro jeito.
  */
 export type LancamentoSalvo = {
   /**
@@ -90,6 +94,12 @@ export type LancamentoSalvo = {
   valorCentavos: number;
   /** Vai para o `parDe` do lado novo, apontando de volta para este. */
   impressao: string;
+  status: StatusDoLancamento;
+  /**
+   * Preenchido = este lançamento já teve par. Continua preenchido depois do
+   * "trazer de volta".
+   */
+  parDe: string | null;
 };
 
 /**
@@ -147,8 +157,9 @@ export function impressaoDigital(
 export function prepararLancamentos(
   entradas: EntradaDeArquivo[],
   /**
-   * Os lançamentos já gravados que caem na janela, para o par que atravessa o
-   * envio. Ausente = só o que veio nos arquivos, que é o que ela sempre fez.
+   * **Todos** os lançamentos já gravados na vizinhança das datas que chegaram:
+   * até **duas** janelas para cada lado, porque quem aponta para um candidato
+   * pode estar uma janela além dele. Ausente = só o que veio nos arquivos.
    */
   jaNoBanco: LancamentoSalvo[] = [],
   /**
@@ -189,10 +200,57 @@ export function prepararLancamentos(
     }
   }
 
-  marcarParesQueSeAnulam(preparados, titular);
-  marcarParesComOBanco(preparados, jaNoBanco, titular);
+  /*
+   * ⚠ **Cada lançamento entra em um par só — também entre envios.** Dois tipos
+   * de linha do arquivo não disputam par nenhum:
+   *
+   * - a que **já está gravada** (período sobreposto): o banco vai descartá-la,
+   *   e um par fechado com ela gravaria só o outro lado, como excluído. Ela
+   *   ainda vale como histórico, logo abaixo;
+   * - a que alguém gravado **já aponta**: foi apagada com o envio dela e está
+   *   voltando, mas o par dela continua lá.
+   *
+   * O filtro vem **depois** de numerar as ocorrências, para a impressão não
+   * mudar.
+   */
+  const gravadas = new Set(jaNoBanco.map((s) => s.impressao));
+  const apontadas = impressoesApontadas(jaNoBanco);
+  const semPar = preparados.filter(
+    (p) => !gravadas.has(p.impressao) && !apontadas.has(p.impressao),
+  );
+
+  const consumidos = marcarParesQueSeAnulam(semPar, titular);
+  marcarParesComOBanco(
+    semPar,
+    livresParaPar(jaNoBanco, apontadas),
+    titular,
+    consumidos,
+  );
 
   return preparados;
+}
+
+function impressoesApontadas(salvos: LancamentoSalvo[]): Set<string> {
+  return new Set(salvos.flatMap((s) => (s.parDe === null ? [] : [s.parDe])));
+}
+
+/**
+ * Quem, do que está gravado, ainda pode fechar um par.
+ *
+ * ⚠ **`parDe` nulo não basta.** No par que atravessa o envio só o lado novo é
+ * marcado, e no repasse próprio a saída fica sem marca: nos dois casos o único
+ * sinal é alguém apontando para o lançamento.
+ */
+function livresParaPar(
+  salvos: LancamentoSalvo[],
+  apontadas: Set<string>,
+): LancamentoSalvo[] {
+  return salvos.filter(
+    (s) =>
+      s.status !== "excluido" &&
+      s.parDe === null &&
+      !apontadas.has(s.impressao),
+  );
 }
 
 function acharPassagem(l: Lancamento, formato?: Formato): string | null {
@@ -249,8 +307,11 @@ function acharPassagem(l: Lancamento, formato?: Formato): string | null {
 function marcarParesQueSeAnulam(
   lista: LancamentoPreparado[],
   titular: string | null,
-): void {
+): Set<LancamentoPreparado> {
   const usados = new Set<number>();
+  // Os dois lados de cada par — inclusive a saída do repasse próprio, que não
+  // ganha marca nenhuma.
+  const consumidos = new Set<LancamentoPreparado>();
 
   for (let i = 0; i < lista.length; i++) {
     if (usados.has(i) || !elegivel(lista[i])) continue;
@@ -283,6 +344,8 @@ function marcarParesQueSeAnulam(
     // virariam três pares cruzados e a revisão viraria ruído.
     usados.add(i);
     usados.add(melhor);
+    consumidos.add(lista[i]);
+    consumidos.add(lista[melhor]);
 
     const relacao = relacaoDoPar(lista[i], lista[melhor], titular);
 
@@ -300,6 +363,8 @@ function marcarParesQueSeAnulam(
     marcarPar(lista[i], lista[melhor]);
     marcarPar(lista[melhor], lista[i]);
   }
+
+  return consumidos;
 }
 
 /**
@@ -360,22 +425,24 @@ function relacaoDoPar(
  */
 function marcarParesComOBanco(
   lista: LancamentoPreparado[],
-  jaNoBanco: LancamentoSalvo[],
+  livres: LancamentoSalvo[],
   titular: string | null,
+  /** Quem já fechou par dentro do envio, marcado ou não. */
+  consumidos: Set<LancamentoPreparado>,
 ): void {
-  if (jaNoBanco.length === 0) return;
+  if (livres.length === 0) return;
 
   // Cada lançamento gravado fecha um par só. Sem isto, três Pix de R$ 100 no
   // arquivo novo apontariam todos para o mesmo do mês passado.
   const usados = new Set<string>();
 
   for (const novo of lista) {
-    if (!elegivel(novo) || novo.parDe) continue;
+    if (!elegivel(novo) || consumidos.has(novo)) continue;
 
     let melhor: LancamentoSalvo | null = null;
     let menorDistancia = Infinity;
 
-    for (const antigo of jaNoBanco) {
+    for (const antigo of livres) {
       if (usados.has(antigo.impressao)) continue;
       if (antigo.valorCentavos !== novo.valorCentavos) continue;
       if (antigo.direcao === novo.direcao) continue;

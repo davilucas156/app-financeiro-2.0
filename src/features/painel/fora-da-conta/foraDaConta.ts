@@ -36,7 +36,11 @@ export type LinhaForaDaConta = {
   status: StatusDoLancamento;
   motivo: string | null;
   impressao: string;
-  /** A impressão do outro lado. Só o par anulado tem. */
+  /**
+   * A impressão do outro lado. Entre os excluídos que não foram tirados por
+   * você, só o par anulado tem. Fora de `excluido`, é a marca de que já teve
+   * par (ver `trazerDeVolta`).
+   */
   parDe: string | null;
   /**
    * Quando **você** tirou este lançamento do cálculo (spec 18). Nulo = não foi

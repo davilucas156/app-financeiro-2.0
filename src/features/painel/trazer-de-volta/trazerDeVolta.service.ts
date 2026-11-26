@@ -136,12 +136,18 @@ export async function trazerDeVolta(
     // Um quarto tipo de `excluido` não compila até ganhar resposta aqui.
     tipo satisfies "repasse";
 
+    /*
+     * ⚠ **O `parDe` fica**, e é a marca de que você já disse que isto não era
+     * um repasse: a importação não fecha par com quem o tem, nem com quem ele
+     * aponta (`prepararLancamentos`). Zerá-lo deixaria o próximo envio anular
+     * o mesmo lançamento outra vez.
+     *
+     * A tela de "Fora da conta" não reagrupa os dois porque só olha
+     * `excluido`, e esta função recusa o que não está excluído.
+     */
     const volta = {
       status: "revisao_pendente" as const,
       motivo: MOTIVO,
-      // O par deixou de existir: sem isto, a tela de anulados continuaria
-      // agrupando os dois e o `trazer de volta` teria o que desfazer de novo.
-      parDe: null,
     };
 
     await tx
