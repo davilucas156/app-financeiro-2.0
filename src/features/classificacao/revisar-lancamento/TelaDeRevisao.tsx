@@ -13,7 +13,7 @@ import { AcaoDeVoltar } from "./AcaoDeVoltar";
 import { acharConflito } from "./conflito";
 import { CartaoDoLancamento } from "./CartaoDoLancamento";
 import { ListaDeCategorias } from "./ListaDeCategorias";
-import { ProgressoDaRevisao } from "./ProgressoDaRevisao";
+import { QuantosFaltam } from "./QuantosFaltam";
 import { Sugestoes } from "./Sugestoes";
 import { PerguntaDeRegra } from "./PerguntaDeRegra";
 import { porId, type CategoriaEscolhivel } from "./categorias";
@@ -26,7 +26,7 @@ import type { FonteDeSugestao } from "@/features/classificacao/motor/sugestoes";
  *
  * ## A ordem da tela é a ordem da decisão
  *
- * Progresso → o lançamento → sugestões (se houver) → a lista completa → as
+ * Quantos faltam → o lançamento → sugestões (se houver) → a lista completa → as
  * saídas. Você olha o que é, escolhe onde vai, e só então o app pergunta se
  * quer aprender. Perguntar antes de escolher seria pedir compromisso sobre uma
  * decisão que ainda não foi tomada.
@@ -159,7 +159,7 @@ function Revisando({
     <>
       <SectionTitle>Revisar transações</SectionTitle>
 
-      <ProgressoDaRevisao posicao={1} total={total} mes={mes} />
+      <QuantosFaltam total={total} mes={mes} />
 
       <CartaoDoLancamento l={atual} />
 
