@@ -1,5 +1,149 @@
 import { describe, expect, it } from "vitest";
-import { avisoDoVoltar, type PodeVoltar } from "./desfazer";
+import {
+  aindaComoADecisaoDeixou,
+  avisoDoVoltar,
+  restaurar,
+  type PodeVoltar,
+  type Sombra,
+} from "./desfazer";
+
+const DECISAO = new Date("2026-11-24T12:00:00.123Z");
+const DEPOIS = new Date("2026-11-24T12:05:00.000Z");
+
+describe("o Voltar só vale enquanto a decisão é a última palavra", () => {
+  const decidiu = { decididoEm: DECISAO, statusDepois: "importado" as const };
+  const tirou = { decididoEm: DECISAO, statusDepois: "excluido" as const };
+
+  const classificado = {
+    classificadoEm: new Date(DECISAO.getTime()),
+    status: "importado" as const,
+    tiradoPorVoceEm: null,
+  };
+  const fora = {
+    classificadoEm: DECISAO,
+    status: "excluido" as const,
+    tiradoPorVoceEm: DECISAO,
+  };
+
+  it("vale quando nada mudou, com categoria ou fora do cálculo", () => {
+    expect(aindaComoADecisaoDeixou(classificado, decidiu)).toBe(true);
+    expect(aindaComoADecisaoDeixou(fora, tirou)).toBe(true);
+  });
+
+  it.each([
+    ["movido pelo ajuste em lote", { classificadoEm: DEPOIS }],
+    ["categoria apagada, que zera o instante", { classificadoEm: null }],
+    // Não mexe em `classificado_em`: só o status e a outra coluna denunciam.
+    [
+      "tirado do cálculo em lote",
+      { status: "excluido" as const, tiradoPorVoceEm: DEPOIS },
+    ],
+  ])("não vale: %s", (_caso, mudanca) => {
+    expect(
+      aindaComoADecisaoDeixou({ ...classificado, ...mudanca }, decidiu),
+    ).toBe(false);
+  });
+
+  // Também não mexe em `classificado_em`.
+  it("não vale: trazido de volta depois do Fora do cálculo", () => {
+    expect(
+      aindaComoADecisaoDeixou(
+        { ...fora, status: "importado", tiradoPorVoceEm: null },
+        tirou,
+      ),
+    ).toBe(false);
+  });
+
+  it("não vale: trazido de volta e tirado de novo", () => {
+    expect(
+      aindaComoADecisaoDeixou({ ...fora, tiradoPorVoceEm: DEPOIS }, tirou),
+    ).toBe(false);
+  });
+
+  it("sombra anterior às colunas segue valendo", () => {
+    expect(
+      aindaComoADecisaoDeixou(
+        { ...classificado, classificadoEm: DEPOIS },
+        { decididoEm: null, statusDepois: null },
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("o que o Voltar grava", () => {
+  const base: Sombra = {
+    userId: "u1",
+    transactionId: "t1",
+    categoriaId: "c1",
+    classificadoPor: "regra",
+    regraId: "r1",
+    regraChave: "descricao_contem:PADARIA",
+    fonteDaSugestao: null,
+    classificadoEm: DECISAO,
+    status: "revisao_pendente",
+    motivo: "valor alto: confira",
+    decididoEm: DECISAO,
+    statusDepois: "importado",
+    regraCriada: false,
+    irmaos: 0,
+    criadoEm: DECISAO,
+  };
+
+  it("com categoria, devolve exatamente o que havia", () => {
+    expect(restaurar(base)).toEqual({
+      categoriaId: "c1",
+      classificadoPor: "regra",
+      regraId: "r1",
+      regraChave: "descricao_contem:PADARIA",
+      fonteDaSugestao: null,
+      classificadoEm: DECISAO,
+      status: "revisao_pendente",
+      motivo: "valor alto: confira",
+      tiradoPorVoceEm: null,
+    });
+  });
+
+  it("quem nunca teve categoria volta com o status e o motivo que tinha", () => {
+    const nunca: Sombra = {
+      ...base,
+      categoriaId: null,
+      classificadoPor: null,
+      regraId: null,
+      regraChave: null,
+      classificadoEm: null,
+      status: "importado",
+      motivo: null,
+    };
+
+    expect(restaurar(nunca)).toMatchObject({
+      categoriaId: null,
+      status: "importado",
+      motivo: null,
+      tiradoPorVoceEm: null,
+    });
+  });
+
+  it("categoria apagada no meio vira pendente limpo, e diz por quê", () => {
+    // O `set null` zera só a categoria; a procedência fica para trás.
+    const volta = restaurar({
+      ...base,
+      categoriaId: null,
+      status: "importado",
+    });
+
+    expect(volta).toEqual({
+      categoriaId: null,
+      classificadoPor: null,
+      regraId: null,
+      regraChave: null,
+      fonteDaSugestao: null,
+      classificadoEm: null,
+      status: "revisao_pendente",
+      motivo: expect.stringContaining("foi apagada"),
+      tiradoPorVoceEm: null,
+    });
+  });
+});
 
 const sombra = (extra: Partial<PodeVoltar> = {}): PodeVoltar => ({
   descricao: "PADARIA CEU AZUL BETIM BRA",

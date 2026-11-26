@@ -302,7 +302,14 @@ export async function decidirNaTransacao(
     }
   }
 
-  await guardarODesfazer(tx, userId, antes, { regraCriada, irmaos });
+  await guardarODesfazer(tx, userId, antes, {
+    // O que o "Voltar" confere antes de restaurar. Os três tipos de decisão
+    // gravam `agora` em `classificado_em`.
+    decididoEm: agora,
+    statusDepois: alteracao.status,
+    regraCriada,
+    irmaos,
+  });
 
   return regraCriada ? { ok: true, regraCriada: true, irmaos } : { ok: true };
 }
@@ -333,7 +340,12 @@ async function guardarODesfazer(
     status: StatusDoLancamento;
     motivo: string | null;
   },
-  extra: { regraCriada: boolean; irmaos: number },
+  extra: {
+    decididoEm: Date;
+    statusDepois: StatusDoLancamento;
+    regraCriada: boolean;
+    irmaos: number;
+  },
 ): Promise<void> {
   const sombra = {
     transactionId: antes.id,
@@ -345,8 +357,7 @@ async function guardarODesfazer(
     classificadoEm: antes.classificadoEm,
     status: antes.status,
     motivo: antes.motivo,
-    regraCriada: extra.regraCriada,
-    irmaos: extra.irmaos,
+    ...extra,
     criadoEm: new Date(),
   };
 

@@ -18,21 +18,12 @@ import {
 export async function desfazer(): Promise<ResultadoDoDesfazer> {
   const usuario = await garantirUsuario();
 
+  let resultado: ResultadoDoDesfazer;
+
+  // Só a gravação no `try`: uma falha depois dela não pode dizer "nada foi
+  // alterado".
   try {
-    const resultado = await desfazerDecisao(usuario.id);
-
-    if (resultado.ok) {
-      // O lançamento reaberto volta para a fila e — porque a fila é ordenada
-      // por data e você sempre decide o primeiro — volta para o topo dela.
-      // Painel e upload contam pendências, e o comparativo mede a cobertura
-      // de cada mês — tudo isso também mudou.
-      revalidatePath("/revisao");
-      revalidatePath("/dashboard");
-      revalidatePath("/upload");
-      revalidatePath("/comparativo");
-    }
-
-    return resultado;
+    resultado = await desfazerDecisao(usuario.id);
   } catch (erro) {
     console.error("[revisao] falha ao desfazer a decisão", erro);
     return {
@@ -40,4 +31,19 @@ export async function desfazer(): Promise<ResultadoDoDesfazer> {
       erro: "Não conseguimos desfazer. Nada foi alterado — tente de novo.",
     };
   }
+
+  // Também na recusa: a sombra saiu, e o botão precisa apagar.
+  revalidatePath("/revisao");
+
+  if (resultado.ok) {
+    // O lançamento reaberto volta para a fila e — porque a fila é ordenada por
+    // data e você sempre decide o primeiro — volta para o topo dela. Painel e
+    // upload contam pendências, e o comparativo mede a cobertura de cada mês —
+    // tudo isso também mudou.
+    revalidatePath("/dashboard");
+    revalidatePath("/upload");
+    revalidatePath("/comparativo");
+  }
+
+  return resultado;
 }

@@ -718,6 +718,21 @@ export const decisionUndo = pgTable("decision_undo", {
   status: text("status").$type<StatusDoLancamento>().notNull(),
   motivo: text("motivo"),
 
+  // ── Como a decisão **deixou** o lançamento ───────────────────────────────
+  //
+  // O "Voltar" só restaura se o lançamento ainda estiver assim: um ajuste em
+  // vários meses ou um "trazer de volta" feitos depois não podem ser pisados.
+  // Nulas só nas sombras gravadas antes destas colunas existirem.
+
+  /** O instante que a decisão escreveu em `classificado_em`. */
+  decididoEm: timestamp("decidido_em", { withTimezone: true }),
+
+  /**
+   * O status que a decisão gravou. Só o instante não basta: tirar do cálculo
+   * em lote e "trazer de volta" não mexem em `classificado_em`.
+   */
+  statusDepois: text("status_depois").$type<StatusDoLancamento>(),
+
   // ── O que a tela precisa avisar antes de você tocar em "Voltar" ──────────
 
   /**

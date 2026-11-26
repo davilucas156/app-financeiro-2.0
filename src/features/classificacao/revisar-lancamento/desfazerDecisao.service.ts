@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { decisionUndo, transactions } from "@/db/schema";
 import { getDb } from "@/lib/db";
+import { aindaComoADecisaoDeixou, restaurar } from "./desfazer";
 
 /**
  * Desfazer a última decisão da revisão (tarefa D6).
@@ -21,6 +22,12 @@ import { getDb } from "@/lib/db";
  *
  * A tela avisa isso **antes** — ver `avisoDoVoltar` em `desfazer.ts`.
  *
+ * ## Só desfaz enquanto a decisão é a última palavra
+ *
+ * Se o lançamento mudou depois (ajuste em vários meses, "trazer de volta",
+ * categoria apagada), o "Voltar" recusa sem gravar nada — ver
+ * `aindaComoADecisaoDeixou`.
+ *
  * ## Não existe refazer
  *
  * A linha do desfazer é apagada junto. Um botão que desfaz duas vezes o mesmo
@@ -33,6 +40,9 @@ export type ResultadoDoDesfazer =
 
 const NADA_PARA_DESFAZER =
   "Não há nada para desfazer. Recarregue a tela se ela parecer atrasada.";
+
+const MUDOU_DEPOIS =
+  "Esse lançamento foi mexido depois dessa decisão, então não dá para voltar sem pisar na escolha nova. Nada foi alterado.";
 
 export async function desfazerDecisao(
   userId: string,
@@ -55,71 +65,42 @@ export async function desfazerDecisao(
 
     if (!sombra) return { ok: false, erro: NADA_PARA_DESFAZER };
 
-    const volta = restaurar(sombra);
+    const doLancamento = and(
+      eq(transactions.id, sombra.transactionId),
+      eq(transactions.userId, userId),
+    );
+
+    // Travado antes de comparar: entre conferir e gravar, nada pode mudar.
+    const [atual] = await tx
+      .select({
+        classificadoEm: transactions.classificadoEm,
+        status: transactions.status,
+        tiradoPorVoceEm: transactions.tiradoPorVoceEm,
+      })
+      .from(transactions)
+      .where(doLancamento)
+      .for("update")
+      .limit(1);
+
+    // A sombra sai **de qualquer jeito**, inclusive nas recusas abaixo. Uma
+    // sombra que não se aplica mais deixaria o botão aceso prometendo desfazer
+    // o que não dá.
+    await tx.delete(decisionUndo).where(eq(decisionUndo.userId, userId));
+
+    if (!atual) return { ok: false, erro: NADA_PARA_DESFAZER };
+
+    if (!aindaComoADecisaoDeixou(atual, sombra)) {
+      return { ok: false, erro: MUDOU_DEPOIS };
+    }
 
     const [voltou] = await tx
       .update(transactions)
-      .set(volta)
-      .where(
-        and(
-          eq(transactions.id, sombra.transactionId),
-          eq(transactions.userId, userId),
-        ),
-      )
+      .set(restaurar(sombra))
+      .where(doLancamento)
       .returning({ descricao: transactions.descricaoOriginal });
-
-    // Sai **de qualquer jeito**, inclusive se o update não achou nada. Sombra
-    // pendurada em lançamento que não existe mais deixaria o botão aceso
-    // prometendo desfazer o que não dá.
-    await tx.delete(decisionUndo).where(eq(decisionUndo.userId, userId));
 
     if (!voltou) return { ok: false, erro: NADA_PARA_DESFAZER };
 
     return { ok: true, descricao: voltou.descricao };
   });
-}
-
-/**
- * As oito colunas de volta — com uma guarda.
- *
- * ⚠ **Se a categoria da sombra foi apagada entre decidir e desfazer**, o
- * `on delete set null` da `decision_undo` já a zerou, e restaurar
- * `classificado_por = 'manual'` com `categoria_id` nulo bateria no
- * `transactions_classificacao_ck`.
- *
- * Nesse caso o lançamento volta como **pendente limpo**, e é honesto: a
- * categoria não existe mais, não há para onde voltar. Reinventar uma seria
- * pior do que pedir a decisão de novo.
- */
-function restaurar(sombra: typeof decisionUndo.$inferSelect) {
-  if (sombra.categoriaId === null) {
-    return {
-      categoriaId: null,
-      classificadoPor: null,
-      regraId: null,
-      regraChave: null,
-      fonteDaSugestao: null,
-      classificadoEm: null,
-      status: sombra.status,
-      motivo: sombra.motivo,
-      tiradoPorVoceEm: null,
-    };
-  }
-
-  return {
-    categoriaId: sombra.categoriaId,
-    classificadoPor: sombra.classificadoPor,
-    regraId: sombra.regraId,
-    regraChave: sombra.regraChave,
-    fonteDaSugestao: sombra.fonteDaSugestao,
-    classificadoEm: sombra.classificadoEm,
-    status: sombra.status,
-    motivo: sombra.motivo,
-    /*
-     * ⚠ **Sempre zera** (spec 18): reabrir um lançamento que você tinha tirado
-     * do cálculo o tira de `excluido`, e o `transactions_tirado_por_voce_ck`
-     * recusa a coluna preenchida fora dele.
-     */
-    tiradoPorVoceEm: null,
-  };
 }
