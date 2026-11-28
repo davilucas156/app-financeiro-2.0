@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { erroDoActionState } from "@/lib/erroDoActionState";
 import { FALHA_DE_CONEXAO } from "@/lib/falhaDeConexao";
 import { rotuloDeMes } from "@/lib/mes";
+import { contar } from "@/lib/plural";
 import { removerMes, resumoDaRemocao } from "./removerOMes.action";
 /*
  * ⚠ **`import type` de statement, e não `{ type X }` embutido.** O service tem
@@ -146,7 +147,8 @@ export function RemoverOMes({ mes }: { mes: string }) {
               certeza?" genérico pede certeza sem dar a informação que ela exige.
             */}
             <p className="text-xs font-bold text-red">
-              Apagar {resumo.noMes} lançamentos de {rotulo}?
+              Apagar {contar(resumo.noMes, "lançamento", "lançamentos")} de{" "}
+              {rotulo}?
             </p>
 
             <ul className="mt-2.5 space-y-1">

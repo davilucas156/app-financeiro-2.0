@@ -8,7 +8,11 @@
  */
 
 /**
- * R$ 200 — do `readme.md`, seção 7, e é o número que o painel usa hoje.
+ * R$ 200 — do `readme.md` (“hoje > R$200”).
+ *
+ * ⚠ O readme escreve “maior que”, e `ehValorAlto` usa `>=`: um lançamento de
+ * exatamente R$ 200,00 pede confirmação. É a leitura mais cautelosa, e as telas
+ * dizem “R$ 200,00 ou mais” para não prometer o contrário.
  *
  * Uma regra errada num valor alto é o erro mais caro que existe aqui, e é o
  * mais fácil de não notar: some no meio de trinta lançamentos certos.

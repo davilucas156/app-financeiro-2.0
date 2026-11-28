@@ -6,6 +6,7 @@ import { SectionTitle } from "@/components/ui/SectionTitle";
 import { LinhasIgnoradas } from "@/features/upload/enviar-extrato/LinhasIgnoradas";
 import type { LinhaIgnorada } from "@/features/upload/ler-arquivo/lancamentos";
 import { VALOR_ALTO_CENTAVOS } from "@/features/classificacao/motor/valorAlto";
+import { emReais } from "@/lib/dinheiro";
 import { contar } from "@/lib/plural";
 import {
   paraDecidir,
@@ -150,8 +151,8 @@ export function ResumoDaImportacao({ dados }: { dados: DadosDoResumo }) {
             <Badge variant="gold">Conferir</Badge>
             <p className="text-xs leading-relaxed text-dim">
               {dados.conferir === 1
-                ? `1 lançamento foi classificado por uma regra, mas passa de R$ ${VALOR_ALTO_CENTAVOS / 100}`
-                : `${dados.conferir} lançamentos foram classificados por regra, mas passam de R$ ${VALOR_ALTO_CENTAVOS / 100}`}
+                ? `1 lançamento foi classificado por uma regra, mas é de ${emReais(VALOR_ALTO_CENTAVOS)} ou mais`
+                : `${dados.conferir} lançamentos foram classificados por regra, mas são de ${emReais(VALOR_ALTO_CENTAVOS)} ou mais`}
               . Já estão no lugar — é só confirmar que a categoria está certa.
               Regra errada em valor alto é o erro mais caro, e o mais fácil de
               não notar.

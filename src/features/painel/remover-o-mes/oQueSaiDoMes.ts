@@ -124,7 +124,10 @@ export function oQueSaiDoMes(
     .sort(
       (a, b) =>
         ORDEM_DA_ORIGEM[a.origem] - ORDEM_DA_ORIGEM[b.origem] ||
-        a.nomeArquivo.localeCompare(b.nomeArquivo),
+        a.nomeArquivo.localeCompare(b.nomeArquivo) ||
+        // Reenvio do mesmo arquivo tem o mesmo nome e a mesma origem: sem o id,
+        // a ordem dos dois dependia da ordem em que o banco devolveu as linhas.
+        a.importId.localeCompare(b.importId),
     )
     .map(({ origem: _origem, ...envio }) => envio);
 
