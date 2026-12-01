@@ -1,4 +1,293 @@
-# Revisão de Arquitetura — 2026-11-28 (rodada 60)
+# Revisão de Arquitetura — 2026-11-30 (rodada 63)
+
+Arquivos pedidos: 5 ("mais 5") · Escopo executado: 5 arquivos × 4 checagens (20 workers, todos responderam). **Rodada só de revisão: nada foi alterado no código; não abri o app no navegador e nada foi executado contra o banco.** A rodada 62 e as anteriores continuam abaixo, sem mudança (só troquei o título da 62 para o formato das outras); as decisões D1 a D130 e os pendentes T1 a T135 moram nelas, e esta rodada acrescenta **D131** e **T136 a T140**. Como antes, **não sobrescrevi o arquivo**.
+
+> **✅ D131, T139, T140 e as Baixas novas desta rodada aplicadas em 2026-11-30, ainda sem commit.** O que está abaixo descreve o código **antes** das correções. **D131:** a legenda é "meta está zerada" (escolha sua).
+>
+> - **Cartão do pote:** só desenha aberto se tiver lançamento; a porcentagem não mostra mais 100% quando o total está acima ou abaixo da meta; os tipos foram para `painelDoMes.types.ts`; comentários corrigidos, também o da ordem da tela no `TelaDoPainel.tsx`.
+> - **Comparativo:** o título das barras virou "Pote a pote"; a aba marcada leva ao ano aberto; o estado vazio ganhou "Como pegar o extrato", pelo componente novo `CaminhosDoPrimeiroExtrato`, o mesmo do painel vazio.
+> - **Ajuste em lote:** a frase da tela agora diz que as sugestões da revisão podem levar o ajuste em conta. No `desfazerAjuste.service.ts`: os dois comentários, o tipo de retorno do `restaurar` (com `satisfies` no `comum`, porque sem ele uma chave errada vinda do spread **compilava**; testei) e `for("key share")` em `existentes`.
+> - **`architecture.md`:** o terceiro consumidor da `ListaDeCategorias` (só essa parte da T134), o arquivo de tipos e o componente novo.
+>
+> **Verificação:** `tsc --noEmit`, `eslint`, `prettier --check` nos arquivos alterados e `vitest run` (95 arquivos, 1.204 testes, 2 novos) passaram. Chave errada no `comum` ou no retorno e coluna faltando agora dão erro no `tsc`. O Drizzle gera `for key share` (conferido no SQL de uma consulta de exemplo). Um teste temporário em `jsdom`, fora do repositório, montou os componentes reais: no mês vazio o pote ficava aberto e travado antes, e agora fica fechado, reabrindo ao voltar; conferiu também a legenda, a aba, o título e os dois estados vazios.
+>
+> **Não testado:** navegador, `next build` e banco. **A trava nova não foi exercitada com concorrência.** Risco que sobra: um desfazer simultâneo a apagar a categoria pode terminar em deadlock (o Postgres aborta um dos dois, aparece a mensagem genérica e repetir resolve); pela leitura, isso vale agora também no "tirar". É a mesma família da T26.
+>
+> **Continuam pendentes:** os Médios 1 a 3 (**T136, T137 e T138**; da T137 só os comentários foram feitos) e tudo o que está como "Já registrados".
+
+> **✅ T136 aplicada em 2026-11-30, ainda sem commit** (onde a nota acima a dá como pendente, vale esta). A regra nova é a `leituraDaMedia()` (`anoDoComparativo.ts`): junta o motivo, que vale só para o ano recortado, com os outros anos da conta. O aviso do topo e a frase das barras leem dela, e **só um fala por vez**: na virada do ano, o aviso ("Por enquanto, 2027 só tem um mês aqui…"); no primeiro mês da conta e na falta de classificação, a frase. `compararMeses` não mudou, e o painel não era afetado (a `ChamadaDoComparativo` some sem média).
+>
+> **Verificação:** `tsc`, `eslint`, `prettier --check` e `vitest run` (95 arquivos, 1.209 testes, 5 novos, com a virada do ano passando por `mesesDoAno` e `compararMeses`) passaram. Tirei um caso do `switch` da `Frase` e o `tsc` recusou. Num `jsdom` fora do repositório, antes apareciam na virada as duas mensagens (uma delas "primeiro mês da conta"), e depois só o aviso novo; no ano com mês mal classificado, o aviso do topo, que culpava a falta de meses, também saiu, e com ele o atalho "Ver 2026" desse caso (o seletor de ano continua). **Não testado:** navegador e `next build`. **A D126/T116** (mês de referência em ano passado) não foi mexida.
+
+> **✅ T137 aplicada em 2026-11-30, ainda sem commit** (onde as notas acima a dão como pendente, vale esta). A guarda saiu do serviço para a função pura `oAjusteAindaVale()` (`desfazerAjuste.ts`), com 10 testes. No "tirar", além do instante, a categoria precisa ser a de antes. No "mover", nada mudou. **Da T104 só entrou a parte da guarda do ajuste; a T63** (`restaurar` com teste e validação do `jsonb`) **continua pendente.**
+>
+> **Efeito aceito:** se a categoria for apagada **devolvendo** os lançamentos, o "Desfazer" agora recusa (antes os trazia como pendentes). Continuam em "Fora da conta", e o "trazer de volta" manda para a `/revisao` o lançamento sem categoria (**conferi o código** de `trazerDeVolta.service.ts`). No caso de mover para Y, o "trazer de volta" devolve cada um já em Y. A recusa vale para o lote inteiro e apaga a sombra, como antes.
+>
+> **Verificação:** `tsc`, `eslint`, `prettier --check` na pasta e `vitest run` (96 arquivos, 1.219 testes) passaram. Retirando a condição nova, 2 testes falham. O **serviço real**, empacotado com um banco de mentira fora do repositório: no caso de apagar movendo para Y, antes respondia sucesso e gravava categoria nula; depois recusa sem gravar nada; sem ninguém mexer, restaura igual nos dois. **Não testado:** banco de verdade, navegador e `next build`.
+
+**Como escolhi os arquivos.** `TelaDoPainel.tsx` era o próximo da fila (rodada 62) e tem a correção da T132 sem commit. Os outros quatro tinham sido alterados depois da última revisão: os dois do ajuste em lote que gravam ou disparam gravação, o `TelaDoComparativo.tsx` (a rodada 62 deixou sem conferir se `?ano=` repete a T132) e o `poteNoPainel.ts`.
+
+**Resultado: nenhum Alto, e nenhum worker apontou vazamento de dado ou acesso entre contas.** Quatro Médios. O primeiro aparece **na virada para 2027**. A correção da T132 foi relida pelos quatro workers do `TelaDoPainel.tsx`: **nenhum achou defeito nela** (um rodou `tsc --noEmit`, que passou).
+
+## Médios
+
+1. **No primeiro mês de um ano novo, o comparativo diz que é o primeiro mês da conta (T136).** Worker de Duplicação; **conferi os três elos.** `comparativo/page.tsx:75-76` passa a `compararMeses` **só os meses do ano mostrado**; `mediaDoComparativo` conta os anteriores dentro desse recorte e, sem nenhum, devolve `motivo: "primeiro-mes"` (`comparativo.ts:149-156`); a `Frase` então escreve "Este é o primeiro mês da conta, então ainda não há com o que comparar" e manda para o `/upload` (`SecaoDoComparativo.tsx:168-178`). Com 2026 no banco e o primeiro mês de 2027 importado, a tela mostra isso **logo abaixo** do `AvisoDeAnoCurto` ("2027 ainda não tem meses suficientes… Ver 2026"). É a conclusão que o docblock do aviso (`TelaDoComparativo.tsx:151-158`) diz querer evitar, e a suposição dele ("a frase da seção já diz a coisa certa") só vale sem ano anterior. Como o ano padrão é o do mês mais recente, **é a tela que abre por padrão**. Relacionado, em outro sentido: o aviso também ignora `media.motivo` e diz "não tem meses suficientes" quando o motivo é falta de classificação (workers). **Correção:** uma regra só decide as duas mensagens; "primeiro mês da conta" só quando não há ano anterior. Vizinha da D126/T116.
+2. **O "Desfazer" do ajuste pode apagar uma escolha feita depois dele (T137).** `desfazerAjuste.service.ts:91-95`: no "tirar", a guarda olha só `tiradoPorVoceEm`. Cenário: tirar em lote os lançamentos da categoria X; **em outra aba**, apagar X movendo para Y; tocar em "Desfazer" na tela antiga. `apagarCategoria.mover` (`:134-144`) pega **também os excluídos**, troca categoria e `classificadoEm` e **não toca** em `tiradoPorVoceEm`. A guarda passa; como X não existe, `restaurar` (`:178-189`) devolve tudo **pendente e sem categoria**, a escolha Y se perde e a resposta é de sucesso, contra o cabeçalho `:22-28`. **Conferi o código dos dois serviços**; não executei o cenário. **Já registrado** como Baixa "sem ação sugerida" (rodada 42, sem número). **Subo para Médio** (quatro workers chegaram a ele; dois deram Baixa): ele desfaz uma decisão explícita em silêncio e a correção é uma linha. Exige a tela antiga ainda aberta, porque o botão vive no estado do componente. **Correção:** no "tirar", exigir também `a.categoriaId === item.categoriaId` (a coluna já é lida em `:72` e hoje não é usada). Efeito colateral a aceitar: se X for apagada **devolvendo** os lançamentos, o desfazer passa a recusar, em vez de trazê-los como pendentes (inferência pela leitura de `devolver`).
+3. **O ajuste em vários meses atravessa a troca de ano (T138).** Quatro workers; **conferi** `TelaDoComparativo.tsx:136` (sem `key`) e `SecaoDoComparativo.tsx:91` (`key={linha.poteId}`, igual entre anos). Pelo mesmo comportamento do Next da T132 (`?ano=` não remonta a página; conferido na rodada 62 e relido pelos workers), se o pote tem categoria nos dois anos, ficam preservados: painel aberto, categoria, ação, destino e **a tela de sucesso com "Desfazer"**. Aplicar em 2026 e abrir 2025 deixa "N lançamentos movidos" sob "Comparativo 2025". **Não há risco de gravar mês oculto:** `AjusteEmVariosMeses.tsx:92` filtra as marcas pelos meses da tela, e elas só reaparecem ao voltar. Responde à pendência que a rodada 62 deixou. **Não reproduzi.** **Correção com custo:** `key={ano}` em `:136` limpa o estado, mas **o "Desfazer" some de vez ao trocar de ano** (o servidor guarda a sombra e nenhuma tela a oferece). Decidir junto com a **D81**.
+4. **Com meta zero, o cartão do pote se contradiz (T139, D131).** Dois workers; **reproduzi** rodando com `node` cópias de `meta.ts` e `poteNoPainel.ts` no scratchpad. Com meta de 0% e R$ 300,00 gastos (ou renda declarada 0), o estado é **"estourado"** (vermelho) e a legenda é **"sem meta"**; com total 0, estado "normal" e a mesma legenda. `CartaoDoPote.tsx:132-133` escreve ao lado "meta R$ 0,00" (**conferi**; não vi a tela). Causa: o estado decide por `metaCentavos` e a legenda por `fracao === null` (`poteNoPainel.ts:121-124`), e `metaDoPote` devolve `0` com `fracao: null` (`meta.ts:92-101`). `percentual.ts:96-100` diz que zero **não** vira "sem meta". O relatório já tinha conferido meta zero no **estouro**, não na legenda.
+
+## Baixas (as que conferi estão marcadas)
+
+- **`TelaDoPainel.tsx`.** Sem `any`, cast nem `!`; sem segredo; renda, remoção, trazer de volta e trocar categoria partem de `garantirUsuario()` (workers; **li o arquivo inteiro**). **Novos:** (a) **um pote pode ficar aberto e travado** (dois workers; **conferi**): `key={pote.id}` (`:120`, `:135`) é igual entre meses, `aberto` sobrevive (`CartaoDoPote.tsx:55`) e, num mês em que o pote está vazio, o botão fica `disabled` (`:81`) com o corpo ainda desenhado (`:139`). Um worker aponta que o mesmo vale no próprio mês, ao mover o último lançamento com "Trocar categoria" (T140); (b) o docblock da ordem da tela (`:42`) omite o veredito. **Já registrados:** comentário "não do servidor" num componente de servidor (**T33**), o servidor não compara o que a confirmação listou (**D129/T124**), hash `impressao` no cliente (**T125**), convite não reconferido (**D21**), `useActionState` da remoção sem `catch` (**D72, D93/T49**), `lados[0]` (**D14**), rodapé de categorias duplicado.
+- **`AjusteEmVariosMeses.tsx`.** Sem regra de negócio relevante, `any`, cast nem `!`; prévia atrasada é descartada; o servidor revalida o pedido, filtra `userId` e refaz o recorte com `for update` (workers; **li o arquivo inteiro**). **Novos:** "Os próximos extratos não mudam" (`:256-257`) promete demais: o histórico das sugestões inclui os lançamentos movidos em lote (worker; a consulta foi lida, o efeito na sugestão é dedução); `architecture.md` não cita este consumidor da lista (já na **T134**). **Já registrados, ainda no código:** um "sucesso" por cartão e um desfazer por conta, e o cartão que some levando o botão (**D81**); destino sem filtro de direção (**D85**); o servidor compara só a contagem (**T123**); prévia não refeita depois da recusa (**T27**); botão ativo após recusa do desfazer (**T37**); lista sem trava e com o texto da revisão (**T133**); botões à mão (**D84**).
+- **`desfazerAjuste.service.ts`.** Sem UI nem rota; não recebe nada do cliente e todas as leituras e escritas filtram `userId` (workers; **li o arquivo inteiro**). **Novos:** o comentário de `itemDoAjuste.ts:14-16` diz que o lançamento volta pendente quando **categoria ou regra** não existem, mas sem a regra ele só perde o `regraId` (**conferi** `:196-197`); `:158` aponta a guarda "de `desfazerDecisao`", e o `restaurar` de lá está em `desfazer.ts:69` (**conferi**); `restaurar` (`:171`) não anota o tipo de retorno, e um worker avalia que uma chave errada compilaria (**não compilei**); `existentes` não trava categoria nem regra. **Já registrados:** desfaz o último da conta (**D81**), `jsonb` sem validação (**T63/D100**), ordem de locks (**T26**), `update` sem `.returning` (**T28**), cópias (**T64/T73/T122, T107**), recusas sem distinção na UI (**T37**). **Registro desatualizado** (workers): o tipo reescrito à mão da T23 e o caso "lançamentos sumiram" da T28 já foram resolvidos, assim como a `contar` local citada na T22/T46.
+- **`TelaDoComparativo.tsx`.** Componente de servidor, sem consulta nem conta de dinheiro; `?ano=` só aceita ano da conta (workers; **li o arquivo e a rota inteiros**). **Novos:** "Comparativo" aparece como título duas vezes na página (**conferi** `:128` e `SecaoDoComparativo.tsx:81`); num ano passado, a aba "Comparativo", marcada como atual, leva ao ano mais recente (worker); o estado vazio não oferece "Como pegar o extrato", como o `PainelVazio` (worker). **Já registrados:** mês de referência de outro ano (**D126/T116**), `""` no lugar de `null` (**D6**), tipo importado de componente cliente (**T38/T126**), botão-link à mão (**T52/D94**).
+- **`poteNoPainel.ts`.** Puro; sem `any`, cast nem `!`; sem dado sensível (workers; **li o arquivo inteiro**). **Novos:** o comentário `:81` ("normal com zero" são dois lançamentos que se anulam) é falso para uma transferência própria sozinha (worker); com meta de R$ 1.200,00, um total de R$ 1.200,01 sai vermelho com "100% da meta" por causa do arredondamento (worker, conta manual; já havia uma nota sobre o `Math.round`); o contrato servidor-cliente mora num módulo de apresentação (worker). **Já registrados:** estado calculado no cliente (**D15**), regra de estouro copiada (**D87**), legenda que ignora `tipo` (**T91**), tipos de pote sobrepostos (**D73**).
+
+## Pendentes mecânicos (nenhum aplicado)
+
+- **T136 — ✅ aplicada em 30/11.** `comparativo.ts` ou `TelaDoComparativo.tsx`, `SecaoDoComparativo.tsx` → distinguir "primeiro mês da conta" de "primeiro mês do ano" numa regra só, usada pela `Frase` e pelo `AvisoDeAnoCurto`, que também deve olhar `media.motivo`; teste com a virada de ano.
+- **T137 — ✅ aplicada em 30/11.** `desfazerAjuste.service.ts`, `itemDoAjuste.ts` → no "tirar", comparar também a categoria; extrair a guarda como função pura com teste (**junto com a T104 e a T63**); corrigir os dois comentários.
+- **T138** `TelaDoComparativo.tsx` → `key={ano}` na `SecaoDoComparativo`, **depois de decidir a D81**, por causa do "Desfazer".
+- **T139 — ✅ aplicada em 30/11.** `poteNoPainel.ts` e teste → legenda própria para meta zero, conforme a D131; corrigir o comentário `:81`.
+- **T140 — ✅ aplicada em 30/11.** `CartaoDoPote.tsx`, `TelaDoPainel.tsx`, `AjusteEmVariosMeses.tsx`, `TelaDoComparativo.tsx` → desenhar aberto só com `aberto && pote.lancamentos > 0` (cobre os dois casos; pôr o mês na `key` cobriria só um); veredito no docblock da ordem; rever a frase dos "próximos extratos"; um título só no comparativo.
+
+## Para decidir
+
+- **D131 — ✅ decidida e aplicada: "meta está zerada".** O que a legenda diz num pote com meta zero: (a) "meta zero", (b) "acima da meta" quando houver gasto e "dentro da meta" quando não, (c) a observação do pote, como hoje, mas sem a cor vermelha. Recomendo (a): é verdade nos dois estados e mantém a regra de que gasto acima de zero estoura.
+
+## Cobertura
+
+Mesmo método das rodadas 58 a 62 (245 arquivos `.ts`/`.tsx` versionados em `src/`, 28.634 linhas, sem testes, `.d.ts` nem migrações; "revisado" = foi **alvo** de uma rodada), com `cobertura.mjs` e `frescor.mjs` rodados de novo depois de escrever esta rodada. **Desta vez não recalculei a "melhor estimativa"** das rodadas anteriores, que não sai dos scripts.
+
+| Medida | Arquivos | Linhas | Na rodada 62 |
+|---|---|---|---|
+| Foi alvo de alguma rodada | **215 de 245 (87,8%)** | **95,6%** | 87,8% / 95,6% |
+| Alvo e sem commit depois, na leitura mais favorável | 175 (71,4%) | 86,8% | 69,4% / 82,6% |
+| O mesmo, na leitura mais pessimista | 96 (39,2%) | 52,2% | 37,1% / 47,9% |
+| Nunca foram alvo | 30 (12,2%) | 4,4% | 12,2% / 4,4% |
+
+- Os cinco alvos já tinham sido revisados antes, então a cobertura total não mudou; a atualizada subiu 5 arquivos. Para o script, o `TelaDoPainel.tsx` conta como em dia, mas a correção dele **ainda não tem commit**.
+- **Restam 11 arquivos (776 linhas) com a última revisão em 18/11 e alterados depois**; os maiores são `comparativo/page.tsx` (126, lido nesta rodada como apoio, sem ser alvo), `cobertura.ts` (123) e `CampoDeArquivo.tsx` (107).
+- **A busca por estado preservado entre URLs (a causa da T132) agora cobriu o comparativo:** achou o ajuste (`?ano=`, item 3) e o pote aberto no painel (`?mes=`). Não varri as outras rotas.
+
+## Verificação
+
+**Conferi** = o orquestrador leu o código ou rodou a ferramenta; o resto é afirmação de worker. Desta vez conferi: li inteiros `TelaDoPainel.tsx`, `AjusteEmVariosMeses.tsx`, `desfazerAjuste.service.ts`, `TelaDoComparativo.tsx`, `poteNoPainel.ts`, `CartaoDoPote.tsx`, `comparativo/page.tsx` e `desfazerAjuste.action.ts`; li trechos de `SecaoDoComparativo.tsx` (`:50-189`), `meta.ts` (`:60-111`), `apagarCategoria.service.ts` (`:85-175`), `aplicarAjuste.service.ts` (`:55-170`), `comparativo.ts` (`mediaDoComparativo`) e `itemDoAjuste.ts`; rodei com `node` cópias de `meta.ts` e `poteNoPainel.ts` em quatro casos; fiz `Grep` de `ajusteEmLote` e busquei os achados no relatório por termos, o que não garante ausência. **Não conferi:** nada no navegador nem no banco; os Médios 1 a 3 saem da leitura do código. **Não rodei** `eslint`, `vitest` nem `next build`; o `tsc` foi rodado por um worker.
+
+## Rodada 63 — arquivos revisados e por quê
+
+- `src/features/painel/painel-do-mes/TelaDoPainel.tsx` — próximo da fila e alterado pela T132, sem commit.
+- `src/features/painel/ajustar-varios-meses/AjusteEmVariosMeses.tsx` — o maior dos alterados depois da revisão; grava em lote em vários meses.
+- `src/features/painel/ajustar-varios-meses/desfazerAjuste.service.ts` — reverte no banco um ajuste em lote; alterado depois da revisão.
+- `src/features/painel/comparar-meses/TelaDoComparativo.tsx` — revisado em 18/11 e alterado em 24/11; pendência do `?ano=`.
+- `src/features/painel/painel-do-mes/poteNoPainel.ts` — o estado e a legenda de cada pote; revisado em 18/11 e alterado em 22/11.
+
+## Rodada 63 — resultado por arquivo
+
+### `TelaDoPainel.tsx`
+**Acoplamento:** sem mistura de regra e tela; pote aberto atravessa o mês (Baixa). **Tipagem:** o mesmo pote aberto e travado. **Thin Client / Fat Server:** sem achado novo. **Duplicação:** sem cópia nova; docblock omite o veredito.
+
+### `AjusteEmVariosMeses.tsx`
+**Acoplamento:** sem Médio novo (D81 reencontrada). **Tipagem:** estado atravessa `?ano=` (Médio, item 3). **Thin Client / Fat Server:** o servidor revalida tudo; D81, D85, T123. **Duplicação:** sem cópia nova; texto que promete demais.
+
+### `desfazerAjuste.service.ts`
+**Acoplamento:** sem achados novos relevantes. **Tipagem:** a guarda do "tirar" (Médio, item 2); retorno sem tipo. **Thin Client / Fat Server:** nenhuma garantia depende do cliente; o mesmo item 2. **Duplicação:** dois comentários errados; o mesmo item 2.
+
+### `TelaDoComparativo.tsx`
+**Acoplamento:** estado do ajuste atravessa o ano (item 3). **Tipagem:** o mesmo item 3. **Thin Client / Fat Server:** sem achados novos relevantes. **Duplicação:** a mensagem falsa na virada do ano (Médio, item 1).
+
+### `poteNoPainel.ts`
+**Acoplamento:** sem Alto nem Médio. **Tipagem:** meta zero (Médio, item 4). **Thin Client / Fat Server:** sem achado novo. **Duplicação:** meta zero (item 4), duas regras para "tem meta?".
+
+## Resumo e prioridade de ação
+
+1. **T136**, antes da virada do ano: a tela padrão do comparativo vai afirmar uma coisa falsa.
+2. **T137**: uma linha para o "Desfazer" não apagar uma escolha mais nova.
+3. **T139 (com a D131)**: cartão vermelho escrito "sem meta".
+4. **D81, e então a T138**: o "Desfazer" é a decisão que trava as duas.
+5. **T140**: pote travado aberto e textos.
+
+---
+
+# Rodada 62 (2026-11-29) — mantida sem mudança
+
+Arquivos pedidos: 4 ("mais 4") · Escopo executado: 4 arquivos × 4 checagens (16 workers, todos responderam). **Rodada só de revisão: nada foi alterado no código; não abri o app no navegador, não rodei `tsc`, `eslint`, `vitest` nem `next build`, e nada foi executado contra o banco.** A rodada 61 e as anteriores continuam abaixo, sem mudança (só troquei o título da 61 para o formato das outras); as decisões D1 a D130 e os pendentes T1 a T131 moram nelas, e esta rodada acrescenta **T132 a T135** e **sobe a prioridade da D129**. Como antes, **não sobrescrevi o arquivo**.
+
+> **✅ T132 aplicada em 2026-11-30 (itens 1 e 2), ainda sem commit.** O que está abaixo descreve o código **antes** da correção. Em `TelaDoPainel.tsx`, `CampoDeRenda` e `RemoverOMes` ganharam `key` com o mês. Em `RemoverOMes.tsx`, o `router.replace` saiu do `useEffect` e foi para dentro da ação do `useActionState`: **sem isso, a `key` quebraria o redirecionamento** (a suposição do item 1 se confirmou no teste). **Verificação:** `tsc --noEmit`, `eslint` e `prettier --check` nos dois arquivos, e `vitest run` (95 arquivos, 1.202 testes, todos passaram). Um teste temporário, **fora do repositório**, montou o `TelaDoPainel` real num `jsdom`, com actions e router falsos, trocando só o `mes`:
+>
+> | Cenário | Antes | Só com as `key` | Corrigido |
+> |---|---|---|---|
+> | Confirmação de junho, troca para julho | aberta, "80 lançamentos de Julho", envia julho, botão ativo | fechada | fechada |
+> | Resumo de junho que chega depois da troca | abre sobre julho | fechada | fechada |
+> | Depois de remover (nas duas ordens testadas) | aberta sobre julho, redireciona | fechada, **não redireciona** | fechada, redireciona |
+> | Remoção que falha | mostra o erro | mostra o erro | mostra o erro, sem navegar |
+> | Editor de renda de junho, troca para julho | aberto com 5000,00 e **grava em julho** | fechado | fechado; reabre com o valor de julho |
+>
+> **O que o teste não cobre:** o roteador real do Next (a troca de `?mes=` foi simulada com novas props na mesma árvore, o que li no código do Next 16.3.0) e o navegador. Não abri o app, não rodei `next build` e nada tocou o banco. **A T124/D129 (o servidor comparar o que a tela listou) continua pendente**, e a T133 a T135 também.
+
+**Como escolhi os arquivos.** `exibirEnvio.ts` era o primeiro dos nunca revisados (rodada 61). `RemoverOMes.tsx` (confirmação destrutiva, alterado no `45f68aa`), `lib/mes.ts` (26 importadores, contagem aproximada por `git grep`) e `ListaDeCategorias.tsx` (o seletor que grava decisões) estavam na fila dos alterados depois da revisão.
+
+**Resultado: um Alto.** A confirmação do "Remover o mês" **continua aberta quando o mês muda por baixo dela, inclusive logo depois de uma remoção bem-sucedida, e passa a apontar para outro mês, com o botão vermelho ativo.** A mesma causa atinge o editor de renda. Nenhum worker apontou vazamento de dado ou acesso entre contas.
+
+## Alto
+
+1. **Depois de remover um mês, a confirmação fica aberta sobre o mês seguinte (T132).** Os **quatro** workers do arquivo chegaram a isto, cada um na sua checagem; **conferi todos os elos no código** (não reproduzi no navegador).
+   - `RemoverOMes.tsx:53` guarda `resumo` sem o mês. **Os únicos `setResumo` são `:79` (abrir) e `:88` (Cancelar)**: nada o fecha após o sucesso. O efeito de `:68-70` só chama `router.replace("/dashboard")`.
+   - `TelaDoPainel.tsx:170` monta `<RemoverOMes mes={mes} />` **sem `key`**; `dashboard/page.tsx:72` também não põe `key`, e não há `template.tsx` nem `loading.tsx` em `src/app`.
+   - No Next instalado (16.3.0), a chave que o React usa para a página **ignora a query**: `layout-router.js` calcula `createRouterCacheKey(segment, true)`, o comentário ali diz "search params do not cause state to be lost", e `template.md:65` confirma. Logo, `?mes=` diferente é a **mesma instância**, com o mesmo estado.
+   - Com `resumo` preservado e `mes` novo: o título (`:150-151`) mostra **a contagem do mês antigo com o nome do novo**, a lista de arquivos é a antiga, o campo oculto (`:139`) envia **o mês novo**, e o servidor apaga o mês que recebe (`removerOMes.action.ts:72-75`).
+   - **Caminho normal:** você remove junho; a ação revalida o painel, junho já não existe, `mesEscolhido` cai no mês padrão, e a caixa vermelha continua ali, agora sobre outro mês, com "Remover" reabilitado. **Mais um toque apaga um mês cujos arquivos você nunca viu listados.** O comentário `:208-209` ("a segunda remoção não acha nada") fica falso.
+   - **Pelas abas:** abrir a confirmação em junho e tocar em julho dá no mesmo. Um resumo ainda carregando na troca de aba também cai no mês novo (workers).
+   - O arquivo apagado pode ser reenviado; **as decisões manuais não voltam** (D128). A rodada 60 leu o trecho `:135-210` deste componente e não viu isto.
+   - **Correção:** remontar por mês, em `TelaDoPainel.tsx`: `key={`remover-${mes}`}`. **A chave precisa do prefixo** se o item 2 for corrigido do mesmo jeito, porque os dois são irmãos e chaves iguais colidem. Testar o redirecionamento depois do sucesso: com a remontagem, o efeito da instância antiga pode não rodar e o `?mes=` removido ficar na URL (suposição; a página já cai no mês padrão). Alternativa: guardar `{ mes, resumo }` e só desenhar a confirmação se os dois meses baterem. **A defesa no servidor é a D129(a)/T124** (comparar os envios apagados com os listados): ela barraria este apagamento mesmo com a tela errada, e por isso **sobe de prioridade**.
+
+## Médios
+
+2. **O editor de renda leva o valor de um mês para outro (T132).** **Achado do orquestrador**, ao procurar a mesma causa; li o arquivo inteiro. `TelaDoPainel.tsx:107` monta `CampoDeRenda` sem `key`; `editando` (`:41`), `texto` (`:102`) e `erro` ficam no estado, e `useState(paraOCampo(inicial))` não roda de novo quando `mes` muda. Com o editor de junho aberto, tocar em julho mostra "Renda de julho" (`:130`, vem da prop) **com o valor digitado ou sugerido de junho**, e "Salvar" grava esse valor em julho (`:118`). É Médio porque o valor está visível antes de salvar e dá para corrigir depois. Correção: `key={`renda-${mes}`}`.
+3. **A lista de categorias continua tocável quando não devia (T133).** Dois casos, com o código conferido:
+   - **No "Trocar categoria" do painel**, só o "Cancelar" trava durante a gravação; `ListaDeCategorias` não tem prop para travar e `escolher` não olha `gravando` (`TrocarCategoria.tsx`). Tocar em A e logo em B dispara dois `decidir`; o serviço só recusa o lançamento excluído ou o "confirmar" indevido, então aceita o segundo. Pelo worker, as actions rodam em fila e a sombra passa a guardar o estado A: **o "Voltar" deixaria de recuperar a categoria e a regra originais** (a fila é dos docs do Next, não testada).
+   - **Na `/revisao`, no ramo "Ou troque a categoria"**, a lista **não recebe `atualId`** (`TelaDeRevisao.tsx`, no último `ListaDeCategorias` do ramo com `categoriaId`), e o comentário de `ListaDeCategorias.tsx` ("na revisão o lançamento não tem categoria escolhida ainda") é falso ali. Tocar na categoria que a regra já escolheu e depois em "Só desta vez" grava `manual` e apaga `regraId` e `regraChave`, que é exatamente o que o comentário do componente diz evitar. O servidor aceitar "trocar para a mesma" **já estava registrado**; o caminho pela própria tela eu não encontrei no relatório. Há "Voltar" enquanto não houver outra decisão.
+
+   Correção: `atualId: string | null` obrigatório (o `tsc` cobraria cada chamador), uma prop `desabilitada`, e a guarda no servidor.
+
+## Baixas (as que conferi estão marcadas)
+
+- **`ListaDeCategorias.tsx`.** Sem regra de negócio, `any`, cast nem `!` (workers). **Texto da revisão vaza para o painel** (**conferi**): a busca vazia manda "marque como fora do cálculo, ali em cima", e o "Trocar categoria" do painel não tem esse botão; no ajuste em lote a opção se chama "Tirar do cálculo". Passar o texto por prop. **No ajuste em lote**, `aplicavel` não olha a lista aberta (**conferi** `:136-144`) e a mensagem de sucesso usa o `destino` atual (`:267`, **conferi**): com a lista aberta, tocar em B durante a gravação faria a tela dizer "movidos para B" com os lançamentos em A (workers; sequência estreita, não testada). `architecture.md` não cita o ajuste como terceiro consumidor (worker). Título duplicado na revisão, "Ou troque a categoria" seguido de "Escolher categoria" (worker). **Já registrados:** lugar do componente (D67), ordem da busca (D73/T131), destino sem filtro de direção no ajuste (D85), botão de categoria diferente do das sugestões.
+- **`RemoverOMes.tsx`.** Reusa `Button`, `contar`, `rotuloDeMes`, `erroDoActionState` e `FALHA_DE_CONEXAO` (workers). **Novos:** "Cancelar" (`:87-90`, **conferi**) não limpa o resultado do `useActionState`, e reabrir mostra o erro antigo (`:224`); o aviso do transbordo diz "em outro mês" mesmo com vários (`:173`, **conferi**). **A T129 pedia para conferir o `removerOMes.action.ts`: confirmado** (`:79-83`), "A tela foi atualizada" sai sem revalidar. `resumoDaRemocao` não confere `typeof` (`:38-41`, **conferi**; um worker testou que `["2026-01"]` passa em `formatoDeMesValido`; só lê dados da própria conta). **Já registrados:** D128/D129/T124, D23, D64, D72, D93/T49, T84.
+- **`exibirEnvio.ts`.** Sem `any`, `as` nem `!`; a consulta filtra `userId`, o mapeamento é campo a campo e a data é formatada no servidor (workers). **Novos:** o módulo **vai para o pacote do cliente como código** (**conferi** os imports: `CartaoDoLancamento.tsx:3` e, via `oQueSaiDoMes.ts:1`, o `RemoverOMes`), o que corrige uma nota antiga do relatório ("o cliente o importa só como tipo"); o `Intl.DateTimeFormat` do topo iria junto (suposição, sem build). "Enviado em" **não tem ano** (um worker rodou: 29/11/2025 e 29/11/2026 dão o mesmo texto), e o formato foi aprovado na B3; o teste de meia-noite não exercita o `replace` no Node atual (worker); `architecture.md` não lista `rotuloDeOrigem`. **Já registrados, com um dado novo:** a **D46** dizia para mover `rotuloDeOrigem` "se mais uma tela precisar", e `TelaDeFormatos` agora usa; D8, D92/T48, T51, D130/T128.
+- **`lib/mes.ts`.** **Sem achado relevante em acoplamento**: não importa nada e não tem export morto; nenhum Alto ou Médio nas outras três (workers). Nenhum caminho encontrado leva um mês inválido a `rotuloDeMes`, que lançaria erro. Pequenos: `rotuloCurtoDeMes` e `abreviacaoDoMes` caem em textos diferentes para `2026-13`; dois `.sort()` de mês sem `compararMes`, com o mesmo resultado; `compararMes` fora da lista de reutilizáveis (workers; **não conferi**). **Já registrados:** janela de meses só na tela (D53/D91), cabeçalho sem fuso (D28/D57), `check` do banco aceita `2026-13`.
+- **Fora dos alvos:** `CartaoDaRegra.tsx` escreve "Os 1 lançamentos" na confirmação de apagar (worker; **conferi** o texto sem `contar()`).
+
+## Pendentes mecânicos (nenhum aplicado)
+
+- **T132 — ✅ aplicada em 30/11** (ver a nota no topo da rodada). Falta só conferir no navegador a troca de aba (não apaga nada: abrir a confirmação, trocar de mês e ver que fechou); o pós-remoção real, só com dados descartáveis. **A T124** (o servidor comparar o que a tela listou) continua pendente.
+- **T133** `ListaDeCategorias.tsx`, `TrocarCategoria.tsx`, `TelaDeRevisao.tsx`, `AjusteEmVariosMeses.tsx`, `decidirLancamento.service.ts` → `atualId` obrigatório, `desabilitada` durante a gravação, texto da busca vazia por prop, mensagem de sucesso com o destino enviado, recusar "trocar para a mesma".
+- **T134** `exibirEnvio.ts`, `architecture.md` → mover `rotuloDeOrigem` para um módulo neutro (D46); listar `rotuloDeOrigem` e `compararMes` nos reutilizáveis e o terceiro consumidor da lista.
+- **T135** `RemoverOMes.tsx`, `removerOMes.action.ts`, `CartaoDaRegra.tsx` → limpar o erro antigo (**junto com a T129**); "em outros meses"; revalidar na recusa; `resumoDaRemocao(mes: unknown)`; `contar()` na regra.
+
+## Cobertura
+
+Mesmo método das rodadas 58 a 61 (245 arquivos `.ts`/`.tsx` versionados em `src/`, 28.617 linhas, sem testes, `.d.ts` nem migrações; "revisado" = foi **alvo** de uma rodada), com `cobertura.mjs` e `frescor.mjs` rodados de novo depois de escrever esta rodada.
+
+| Medida | Arquivos | Linhas | Na rodada 61 |
+|---|---|---|---|
+| Foi alvo de alguma rodada | **215 de 245 (87,8%)** | **95,6%** | 87,3% / 95,2% |
+| Alvo e sem commit depois, na leitura mais favorável | 170 (69,4%) | 82,6% | 67,8% / 80,2% |
+| O mesmo, somando os 30 arquivos lidos já com a spec 18 na árvore (melhor estimativa, **inferência pelas datas**) | **200 (81,6%)** | **90,4%** | 80,0% / 88,0% |
+| O mesmo, na leitura mais pessimista | 91 (37,1%) | 47,9% | 35,5% / 45,5% |
+| Nunca foram alvo | 30 (12,2%) | 1.265 (4,4%) | 31 / 4,8% |
+
+- **Restam 14 arquivos (1.265 linhas; a coincidência com a linha acima é só isso) com a última revisão em 18/11 e alterados depois**; os maiores são `TelaDoComparativo.tsx` (188) e `TelaDoPainel.tsx` (174). **O `TelaDoPainel.tsx` deve ser o próximo:** é onde se corrige a T132, e eu li só um trecho dele.
+- **Cobertura não é qualidade, e esta rodada mostra isso.** O Alto estava num componente que já tinha sido alvo e que a rodada 60 releu em parte. Ele não aparece lendo só o componente: depende de **como o pai o monta** e de como o Next trata `?mes=`. Vale procurar o mesmo padrão (estado local que depende de uma prop vinda da URL, sem `key`) em outras telas; nesta rodada olhei só os dois do painel, e **não** o comparativo (`?ano=`, `?pote=`).
+
+## Verificação
+
+**Conferi** = o orquestrador leu o código ou rodou a ferramenta; o resto é afirmação de worker. Desta vez conferi: li inteiros `RemoverOMes.tsx`, `removerOMes.action.ts` e `CampoDeRenda.tsx`; li `TelaDoPainel.tsx:60-173`, o `delete` de `removerOMes.service.ts`, `mesEscolhido`, `formatoDeMesValido`, `hrefs.ts`, `next.config.ts`, trechos de `layout-router.js` e `create-router-cache-key.js` do Next 16.3.0, `template.md:60-68`, `TrocarCategoria.tsx:38-150`, trechos de `AjusteEmVariosMeses.tsx`, `TelaDeRevisao.tsx:165-270`, `ListaDeCategorias.tsx` (props, busca vazia e botão), `decidirLancamento.service.ts:150-182` e `:246-270` e duas frases de `CartaoDaRegra.tsx`; fiz `Grep` dos importadores de `exibirEnvio`, dos `setResumo` e das `key` em `dashboard/page.tsx`, `(app)/layout.tsx` e `TelaDoPainel.tsx`, e listei os `layout`/`template`/`loading` de `src/app`. **Não li** `exibirEnvio.ts`, `lib/mes.ts` e `ListaDeCategorias.tsx` inteiros nesta rodada, nem os testes, nem o schema. **Não conferi:** nada no navegador (os itens 1 a 3 saem do código do app e do Next; o 1 merece ser reproduzido **só com dados descartáveis**, porque apaga de verdade), a fila das actions, o pacote do cliente (sem build) e `tsc`/`eslint`/`vitest` (**não rodei**).
+
+## Rodada 62 — arquivos revisados e por quê
+
+- `src/features/painel/remover-o-mes/RemoverOMes.tsx` — a confirmação que apaga um mês inteiro; revisada em 18/11 e alterada em 28/11.
+- `src/features/upload/enviar-extrato/exibirEnvio.ts` — monta os dados da lista e da confirmação do "Apagar"; nunca tinha sido alvo.
+- `src/lib/mes.ts` — a base das contas e dos rótulos de mês; revisada em 18/11 e alterada em 24/11.
+- `src/features/classificacao/revisar-lancamento/ListaDeCategorias.tsx` — o seletor de categoria usado em três telas que gravam; revisada em 18/11 e alterada em 24/11.
+
+## Rodada 62 — resultado por arquivo
+
+### `RemoverOMes.tsx`
+**Acoplamento:** a confirmação passa para outro mês (Alto). **Tipagem:** o mesmo Alto; erro antigo após Cancelar. **Thin Client / Fat Server:** o mesmo Alto; o servidor não compara o que a tela listou (D129). **Duplicação:** o mesmo Alto; reusa bem os utilitários.
+
+### `exibirEnvio.ts`
+**Acoplamento:** entra no pacote do cliente por causa de um rótulo (D46). **Tipagem:** data sem ano; teste de meia-noite que não exercita o desvio. **Thin Client / Fat Server:** sem dado sensível; formatação no servidor. **Duplicação:** sem cópia; falta na lista de reutilizáveis.
+
+### `lib/mes.ts`
+**Acoplamento:** sem achados relevantes. **Tipagem:** sem Alto nem Médio. **Thin Client / Fat Server:** sem achado novo relevante. **Duplicação:** só diferenças pequenas.
+
+### `ListaDeCategorias.tsx`
+**Acoplamento:** texto da revisão aparece no painel. **Tipagem:** `atualId` opcional e sem prop para travar (Médio, item 3). **Thin Client / Fat Server:** na revisão, a trava da categoria atual não existe nem no cliente. **Duplicação:** mesmo texto vazado; sem seletor reinventado.
+
+---
+
+# Rodada 61 (2026-11-29) — mantida sem mudança
+
+Arquivos pedidos: 5 ("mais 5") · Escopo executado: 5 arquivos × 4 checagens (20 workers, todos responderam). **Rodada só de revisão: nada foi alterado no código; não rodei `tsc`, `eslint`, `vitest` nem `next build`, e nada foi executado contra o banco.** A rodada 60 e as anteriores continuam abaixo, sem mudança (só troquei o título da 60 para o formato das outras); as decisões D1 a D129 e os pendentes T1 a T127 moram nelas, e esta rodada acrescenta **D130** e **T128 a T131**. Como nas rodadas 57 a 60, **não sobrescrevi o arquivo** (o skill pede isso), porque ele é o registro de D1-D129 e T1-T127.
+
+**Como escolhi os arquivos.** Os três de maior risco que a rodada 60 deixou na fila (revisados em 18/11 e alterados depois) e os dois de maior risco entre os nunca revisados. O commit `45f68aa`, posterior à fila, não tocou em nenhum dos cinco.
+
+**Resultado: nenhum Alto, e nenhum worker apontou vazamento de dado ou acesso entre contas.** Um **Médio novo**, que conferi no código: a confirmação do "Apagar" um envio promete o mês errado. O resto é Baixo, e boa parte do que os workers acharam **já estava registrada**. `validarRenda.ts` saiu limpo nas quatro checagens, salvo duas observações pequenas.
+
+## Médio
+
+1. **O "Apagar" do envio diz "de outubro", mas apaga lançamentos de vários meses (D130, T128).** Worker de Thin Client; **conferi os quatro elos.** `LinhaDeEnvio.tsx:109` (e o `aria-label` de `:66`) monta "Apagar N lançamentos de {mês}?" com `envio.mes`, que é `imports.mesReferencia`, **o mês escolhido na tela ao enviar** (`importarExtrato.service.ts`, no `insert` de `imports`; `exibirEnvio.ts`, `paraEnvioExibido`). Cada lançamento, porém, grava `mesReferencia: mesDoLancamento(p, mesEscolhido)`: **extrato da conta e compra à vista do cartão vão para o mês da própria data**, e só a parcela vai para o mês da fatura (`mesDoLancamento.ts:53-63`). E o servidor apaga **por `importId`, em todos os meses** (`desfazerEnvio.service.ts:58-66`). Cenário, que o próprio docblock de `mesDoLancamento.ts:27-32` descreve: na fatura que vence em outubro, as compras vão de 25/08 a 24/09; a tela pergunta "Apagar 80 lançamentos de outubro?", e quem confirma tira dinheiro de **agosto e setembro**, de outubro só as parcelas. O **número está certo** (`lancamentos_importados` é o total inserido, gravado na mesma transação, o que fecha a dúvida que a D128 deixou sobre a origem dele), e "o que veio de outros arquivos fica" é verdade; o errado é o mês. O "Remover o mês" já avisa do transbordo (`RemoverOMes.tsx`, rodada 60); o "Apagar" não avisa de nada. Não perde dado de outra pessoa, e o arquivo pode ser reenviado (as decisões manuais não voltam: D128).
+
+## Baixas (as que conferi estão marcadas)
+
+- **`LinhaDeEnvio.tsx`.** Sem regra de negócio no cliente; sem `any`, cast nem `!`; a listagem não manda hash nem `user_id` (workers; li o arquivo inteiro). **Novos:** (a) **"A lista foi atualizada" não é verdade** (três workers; **conferi**): a frase está em `respostaDoDesfazer.ts:23-24` e `desfazerEnvio.action.ts:25-33` **só revalida com `ok`**. Cenário: o envio é apagado em outra aba e você toca "Apagar" na antiga. Que a linha continue na tela é raciocínio dos workers (um conferiu no código do Next que sem revalidação a página não é renderizada de novo); não testei no navegador. O worker diz que `removerOMes` tem o mesmo padrão com "A tela foi atualizada" (**não li**). (b) **O erro antigo reaparece** (**conferi**): "Cancelar" (`:122`) só fecha a caixa e o resultado do `useActionState` (`:28`) fica; reabrir mostra o erro (`:138-140`) antes de qualquer tentativa. A Baixa da linha do "esquecer formato" é de outro componente. (c) **Concordância** (**conferi**): com 1 lançamento o título fica no singular e o texto segue "Vieram de… Só estes somem" (`:112-113`). (d) O foco não é conduzido ao abrir e fechar a confirmação (worker; não testado no navegador). (e) A confirmação mora em `enviar-extrato/` e o `desfazer-envio/` não tem `.tsx`, ao contrário de `remover-o-mes/` (worker). **Já registrados:** apagar decisões sem aviso nem exigência do servidor (**D128/T120**); rede caída sem `FALHA_DE_CONEXAO` e sem `error.tsx` (**D72, D93/T49**); confirmação destrutiva repetida com cor e ordem divergentes (**D23**); `ignoradas` sem teto (**D92/T48**); o `revalidatePath` dentro do `try` do desfazer (**T120**).
+- **`importarExtrato.action.ts`.** Fina: sessão antes de tudo e fora do `try`, sem consulta nem JSX, reusa `recusar`, `CAMPOS_DE_ENVIO` e `ehCheckViolado`; do cliente vêm só bytes e mês, o servidor repete as checagens sobre os bytes e o retorno não leva hash nem `userId` (workers; **li a action inteira**). **Novos:** (a) **`revalidatePath` dentro do `try`, depois do commit** (`:55-70`, **conferi**): se lançasse, a tela diria "Não conseguimos importar o extrato" com tudo gravado; improvável, e reenviar não duplica (o hash devolve "já importado", worker). É a mesma forma do desfazer na T120, que não citava este arquivo. (b) **O nome do arquivo não tem teto** (**conferi**: `recusar` olha extensão, tamanho e vazio; a coluna `nome_arquivo` é `text` em `schema.ts:256`): um usuário autenticado forja um nome enorme com um CSV válido, que é gravado e volta no histórico; só pesa na própria conta (não reproduzi). **Já registrados:** falta `/comparativo` (**conferi** `:65-67`; **D88/T121**); valor acima do `integer` cai na frase genérica (**D124/T108**); o `console.error` com o erro bruto leva os `params` do Drizzle (**T36**) — o worker sugere priorizar este arquivo, porque ali os `params` incluem descrições e valores dos lançamentos (**não conferi** o conteúdo do log); `ResultadoImportacao` num `.service` (rodada 28).
+- **`coberturaDosMeses.service.ts`.** `server-only`, uma consulta só, sem join, filtrada por `userId`, e os dois caminhos que chegam nela partem de `garantirUsuario()`; reusa `porcentagemDaCobertura` e `compararMes`; os predicados de excluído, gasto e classificado coincidem hoje com os do painel (workers; **li o arquivo inteiro**). Nenhum achado novo. **Complemento à T117** (dois workers; **conferi** `dashboard/page.tsx:51-54`): a T117 fala da `/comparativo`, mas **o `/dashboard` também chama esta consulta**, que soma **todas** as saídas de **cada** mês, de todos os potes e sem categoria, e não filtra o mês pedido. Um só mês acima de R$ 21.474.836,47 derrubaria o painel com qualquer `?mes=` (inferência pelo `::int`, não reproduzida, e improvável numa conta pessoal). Com `::bigint` é preciso converter, porque o valor chega como texto. A equivalência "classificado" (SQL × `somarOMes`) supõe que nenhum lançamento aponte para categoria de outra conta; o join sem `user_id` no `historicoDosMeses` **já está registrado** (workers; **não li**).
+- **`categorias.ts`.** Puro; sem `any`, cast nem `!`; não restringe categoria por direção, então não há regra no cliente que o servidor precise repetir, e o `decidirLancamento.service.ts` confere o dono da categoria (workers). **Complemento à D73, que responde à pendência dela** (dois workers; **conferi**): as consultas de categoria de `listarPendentes.service.ts:101-118` e de `listarRegras.service.ts` **não têm `orderBy`** (a do painel tem). `agruparPorPote` reordena no cliente, mas **`filtrarCategorias` (`:118-130`) mantém a ordem de entrada** e `ListaDeCategorias.tsx` a exibe direto: na busca da `/revisao`, a ordem é a que o banco devolver. Que ela mude depois de um `UPDATE` é suposição. Correção: `orderBy(buckets.ordem, categories.ordem, categories.id)`. **Documentação errada** (**conferi**): `architecture.md:469-470` diz que `gerir-regras` importa só o tipo, e `CartaoDaRegra.tsx:135` chama `agruparPorPote`. **Já registrados:** o contrato usado por três áreas dentro de um comportamento (**D67**; o worker contou 12 arquivos de fora, 11 só pelo tipo), tipos de pote sobrepostos (**D73**), `comparavel` e `Direcao` (**D111/T78**), `fonteDaSugestao` do cliente (**D34**).
+- **`validarRenda.ts`.** **Sem achado nas quatro checagens.** O único caminho que grava `monthly_income` passa pela action, que valida o mês e chama `recusaDaRenda` antes de gravar; o teto não é repetido no cliente (workers; **li o arquivo inteiro**). Um worker testou uma cópia da expressão com `node -e`: `NaN`, infinitos, negativos, fração, texto, `bigint` e objetos são recusados. Duas observações: **nenhum teste fixa o valor do teto** (**conferi** o teste: todos usam a própria constante, e o único limite é `< 2**31`, então trocar para `2_000_000_000` mantém a suíte verde, pela leitura); e `architecture.md` não lista `recusaDaRenda` nem `emCentavos` entre os reutilizáveis (worker). **Já registrado:** o teto só no código, sem CHECK (**D121/T99**).
+
+## Pendentes mecânicos (nenhum aplicado)
+
+- **T128** `desfazerEnvio.service.ts` (ou `listarImportacoes.service.ts`), `exibirEnvio.ts`, `LinhaDeEnvio.tsx` → conforme D130: contar os lançamentos do envio **por `mesReferencia`** e listar na confirmação; tirar o "de {mês}" do título e do `aria-label`, ou trocar por "do envio de {mês}". **Junto com a T120**, que pede outra contagem da mesma consulta.
+- **T129** `desfazerEnvio.action.ts`, `LinhaDeEnvio.tsx` → revalidar `/upload` também na recusa "não está mais aqui" (e conferir o mesmo em `removerOMes.action.ts`); o `useActionState` e o formulário num filho montado só na confirmação (limpa o erro velho); concordância com `contar`; foco no "Cancelar" ao abrir e no "Desfazer" ao fechar.
+- **T130** `importarExtrato.action.ts`, `limites.ts` → só o service no `try` e o `revalidatePath` depois (**junto com a T120 e a T121**); teto de comprimento do nome do arquivo em `recusar`, que o servidor já usa.
+- **T131** `listarPendentes.service.ts`, `listarRegras.service.ts`, `architecture.md`, `validarRenda.test.ts` → `orderBy` das categorias com desempate (**junto com a T13**); corrigir a frase de `:469-470` e listar `recusaDaRenda` e `emCentavos`; `expect(TETO_CENTAVOS).toBe(1_000_000_000)`. **Na T117**, incluir o `/dashboard` no impacto.
+
+## Para decidir
+
+- **D130 — O que a confirmação do "Apagar" diz sobre os meses:** (a) listar a contagem por mês ("12 de agosto, 60 de setembro, 8 de outubro"), (b) só mudar o texto para "do envio de outubro (pode incluir outros meses)", (c) manter. Recomendo (a): é a informação que a própria tela diz querer dar ("o que vai sumir, com número, mês e arquivo", comentário em `LinhaDeEnvio.tsx:100-102`), e cabe na mesma consulta da D128. O (b) corrige a frase sem consulta nova.
+
+## Cobertura
+
+Mesmo método das rodadas 58 a 60 (245 arquivos `.ts`/`.tsx` versionados em `src/`, agora 28.617 linhas, sem testes, `.d.ts` nem migrações; "revisado" = foi **alvo** de uma rodada), com `cobertura.mjs` e `frescor.mjs` rodados de novo depois de escrever esta rodada.
+
+| Medida | Arquivos | Linhas | Na rodada 60 |
+|---|---|---|---|
+| Foi alvo de alguma rodada | **214 de 245 (87,3%)** | **95,2%** | 86,5% / 94,7% |
+| Alvo e sem commit depois, na leitura mais favorável | 166 (67,8%) | 80,2% | 66,5% / 80,2% |
+| O mesmo, somando os 30 arquivos lidos já com a spec 18 na árvore (melhor estimativa) | **196 (80,0%)** | **88,0%** | 78,8% / 88,0% |
+| O mesmo, na leitura mais pessimista | 87 (35,5%) | 45,5% | 33,9% / 44,7% |
+| Nunca foram alvo | 31 (12,7%) | 1.363 (4,8%) | 33 / 5,3% |
+
+- **O que mudou:** `validarRenda.ts` e `categorias.ts` saem dos nunca revisados, e os outros três saem dos revisados e alterados depois. A leitura favorável subiu só 3 arquivos, e não 5, porque o commit `45f68aa` (as correções da rodada 60) mexeu em `ResumoDaImportacao.tsx` e `RemoverOMes.tsx` depois da revisão deles. **Ressalva:** ele também mexeu em `oQueSaiDoMes.ts` e `valorAlto.ts` no mesmo dia da rodada 60, e o script, que compara só datas, os conta como em dia. A melhor estimativa continua sendo **inferência pelas datas** (não comparei o conteúdo).
+- **Restam 17 arquivos (1.835 linhas) com a última revisão em 18/11 e alterados depois**; os maiores são `RemoverOMes.tsx` (235), `ListaDeCategorias.tsx` (196), `TelaDoComparativo.tsx` (188) e `TelaDoPainel.tsx` (174).
+- **Os 31 nunca revisados são pequenos** (o maior tem 104 linhas). Pelo conteúdo, o primeiro da fila é `exibirEnvio.ts`, que monta os dados da confirmação do "Apagar" (o item 1 desta rodada passa por ele, mas ele não foi alvo).
+- **Cobertura não é qualidade.** Os três arquivos que já tinham sido alvo não deram Alto, mas foi num deles (`LinhaDeEnvio.tsx`) que saiu o Médio: ele só aparece cruzando a tela com `mesDoLancamento.ts` e com o `delete` do serviço.
+
+## Verificação
+
+**Conferi** = o orquestrador leu o código ou rodou a ferramenta; o resto é afirmação de worker. Desta vez conferi: li inteiros `LinhaDeEnvio.tsx`, `desfazerEnvio.service.ts`, `desfazerEnvio.action.ts`, `respostaDoDesfazer.ts`, `mesDoLancamento.ts`, `importarExtrato.action.ts`, `coberturaDosMeses.service.ts`, `validarRenda.ts` e `validarRenda.test.ts`; li trechos de `importarExtrato.service.ts` (a validação e a transação de gravação), `exibirEnvio.ts`, `dashboard/page.tsx`, `categorias.ts`, `ListaDeCategorias.tsx`, as consultas de categoria de `listarPendentes.service.ts` e `listarRegras.service.ts`, `recusar` em `limites.ts` e `architecture.md:462-474`; fiz `Grep` de `orderBy`, `filtrarCategorias`, `agruparPorPote` e `nomeArquivo`; e procurei no relatório os achados que chamo de novos (busca por termos, que não garante ausência). **Não li:** `decidirLancamento.service.ts`, `historicoDosMeses.service.ts`, `removerOMes.action.ts`, `rendaDoMes.service.ts`, `declararRenda.action.ts`, `listarImportacoes.service.ts`, o schema fora das linhas citadas por `Grep`. **Não conferi:** nada no navegador nem no banco (o texto do mês errado sai do código, não de uma tela aberta), o comportamento do Next sem revalidação, o estouro do `::int`, o conteúdo dos logs, a ordem que o Postgres devolve sem `orderBy`, e `tsc`/`eslint`/`vitest`/build (**não rodei**).
+
+## Rodada 61 — arquivos revisados e por quê
+
+- `src/features/upload/importar-extrato/importarExtrato.action.ts` — a porta de entrada do envio de extrato; revisada em 18/11 e alterada em 22/11.
+- `src/features/painel/comparar-meses/coberturaDosMeses.service.ts` — a consulta que decide quais meses entram na média do painel e do comparativo; revisada em 18/11 e alterada em 24/11.
+- `src/features/upload/enviar-extrato/LinhaDeEnvio.tsx` — a confirmação que apaga um envio inteiro; revisada em 18/11 e alterada em 24/11.
+- `src/features/painel/renda-do-mes/validarRenda.ts` — a validação e o teto da renda, base das metas; nunca tinha sido alvo.
+- `src/features/classificacao/revisar-lancamento/categorias.ts` — tipos e funções de categoria usados por várias áreas; nunca tinha sido alvo.
+
+## Rodada 61 — resultado por arquivo
+
+### `importarExtrato.action.ts`
+**Acoplamento:** sem achado novo; action fina (T121 reencontrada). **Tipagem:** sem `any`; `revalidatePath` dentro do `try`. **Thin Client / Fat Server:** o servidor repete todas as checagens; nome do arquivo sem teto. **Duplicação:** sem achado novo (T121).
+
+### `coberturaDosMeses.service.ts`
+**Acoplamento:** sem achados relevantes. **Tipagem:** sem achado novo; o `/dashboard` entra no impacto da T117. **Thin Client / Fat Server:** sem achados relevantes; `userId` na única consulta. **Duplicação:** sem achado novo; os predicados coincidem com os do painel.
+
+### `LinhaDeEnvio.tsx`
+**Acoplamento:** sem regra no cliente; a confirmação mora fora de `desfazer-envio/`. **Tipagem:** erro velho preso, recusa sem revalidar, foco. **Thin Client / Fat Server:** a confirmação promete o mês errado (Médio, item 1). **Duplicação:** reusa bem os utilitários; erro velho e concordância.
+
+### `validarRenda.ts`
+**Acoplamento:** sem achados relevantes. **Tipagem:** sem achados relevantes; o teste não fixa o teto. **Thin Client / Fat Server:** sem achados relevantes. **Duplicação:** sem achados relevantes; falta na lista de reutilizáveis.
+
+### `categorias.ts`
+**Acoplamento:** sem Médio; a documentação erra sobre quem importa o quê. **Tipagem:** a busca não tem ordem definida. **Thin Client / Fat Server:** sem achados relevantes. **Duplicação:** as cópias da consulta categoria+pote divergem no `orderBy` (D73).
+
+---
+
+# Rodada 60 (2026-11-28) — mantida sem mudança
 
 Arquivos pedidos: 4 ("mais 4") · Escopo executado: 4 arquivos × 4 checagens (16 workers, todos responderam sem interrupção). **Rodada só de revisão: nada foi alterado no código; não rodei `tsc`, `eslint`, `vitest` nem `next build`, e nada foi executado contra o banco.** A rodada 59 e as anteriores continuam abaixo, sem mudança (só troquei o título da 59 para o formato das outras); as decisões D1 a D128 e os pendentes T1 a T123 moram nelas, e esta rodada **amplia a D128** e acrescenta **D129** e **T124 a T127**. Como nas rodadas 57 a 59, **não sobrescrevi o arquivo** (o skill pede isso), porque ele é o registro de D1-D128 e T1-T123.
 
