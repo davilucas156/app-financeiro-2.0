@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactElement } from "react";
 import { Card } from "@/components/ui/Card";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { emReais } from "@/lib/dinheiro";
@@ -21,6 +22,7 @@ import type {
   LinhaDoComparativo,
   ValorNoMes,
 } from "./comparativo";
+import type { LeituraDaMedia } from "./anoDoComparativo";
 import type { PoteDoComparativo } from "./poteDoComparativo";
 
 /**
@@ -47,6 +49,7 @@ import type { PoteDoComparativo } from "./poteDoComparativo";
 export function SecaoDoComparativo({
   comparativo,
   potes,
+  leitura,
   mesDeReferencia,
   categoriasParaAjustar,
   destinos,
@@ -56,6 +59,8 @@ export function SecaoDoComparativo({
   /** Todas as categorias da conta — o destino de "mover". */
   destinos: CategoriaEscolhivel[];
   comparativo: Comparativo;
+  /** O que dá para afirmar sobre a média, já com os outros anos da conta. */
+  leitura: LeituraDaMedia;
   /** Nome, emoji e cor de cada pote, na ordem do painel. */
   potes: PoteDoComparativo[];
   /**
@@ -78,9 +83,10 @@ export function SecaoDoComparativo({
 
   return (
     <>
-      <SectionTitle>Comparativo</SectionTitle>
+      {/* A tela já se chama "Comparativo {ano}"; este título nomeia as barras. */}
+      <SectionTitle>Pote a pote</SectionTitle>
 
-      <Frase media={comparativo.media} mes={mesDeReferencia} />
+      <Frase leitura={leitura} mes={mesDeReferencia} />
 
       <div className="mt-4 space-y-5">
         {comparativo.linhas.map((linha) => {
@@ -146,50 +152,64 @@ export function SecaoDoComparativo({
  * É o risco nomeado na spec: com um mês anterior, "a média" é aquele mês, e
  * chamar isso de média seria dar peso estatístico a uma amostra de um. A frase
  * vem pronta da `compararMeses` justamente para não poder ser esquecida aqui.
+ *
+ * ⚠ **Sem `default` no `switch`, de propósito:** o tipo de retorno não aceita
+ * `undefined`, então um caso novo na `LeituraDaMedia` não compila até ter texto.
  */
-function Frase({ media, mes }: { media: Comparativo["media"]; mes: string }) {
-  if (media.pode) {
-    return (
-      <p className="font-mono text-3xs leading-relaxed text-dim">
-        Cada pote, mês a mês.{" "}
-        <span className="text-text">{rotuloDeMes(mes)}</span>{" "}
-        <span className="text-text">{media.frase}</span> — a média é a dos meses
-        classificados.
-      </p>
-    );
-  }
+function Frase({
+  leitura,
+  mes,
+}: {
+  leitura: LeituraDaMedia;
+  mes: string;
+}): ReactElement | null {
+  switch (leitura.tipo) {
+    case "com-media":
+      return (
+        <p className="font-mono text-3xs leading-relaxed text-dim">
+          Cada pote, mês a mês.{" "}
+          <span className="text-text">{rotuloDeMes(mes)}</span>{" "}
+          <span className="text-text">{leitura.frase}</span> — a média é a dos
+          meses classificados.
+        </p>
+      );
 
-  /*
-   * ⚠ **Dois motivos, dois caminhos.** Dizer "volte quando tiver dois meses"
-   * para quem tem três no banco mal classificados seria falso, e mandaria a
-   * pessoa para a tela errada. Aqui um manda enviar extrato e o outro manda
-   * revisar.
-   */
-  if (media.motivo === "primeiro-mes") {
-    return (
-      <p className="text-xs leading-relaxed text-dim">
-        Este é o primeiro mês da conta, então ainda não há com o que comparar.
-        As barras já estão aqui, e cada extrato novo acrescenta uma.{" "}
-        <Link href="/upload" className="underline underline-offset-4">
-          Enviar outro extrato
-        </Link>
-        .
-      </p>
-    );
-  }
+    // Quem fala é o `AvisoDeAnoCurto`, no topo da tela.
+    case "primeiro-mes-do-ano":
+      return null;
 
-  return (
-    <p className="text-xs leading-relaxed text-gold">
-      {media.descartados === 1
-        ? "Há um mês anterior aqui, mas ele não está classificado o bastante para servir de comparação"
-        : `Há ${media.descartados} meses anteriores aqui, e nenhum está classificado o bastante para servir de comparação`}{" "}
-      — a média mentiria para baixo.{" "}
-      <Link href="/revisao" className="underline underline-offset-4">
-        Revisar os pendentes
-      </Link>
-      .
-    </p>
-  );
+    /*
+     * ⚠ **Dois motivos, dois caminhos.** Dizer "volte quando tiver dois meses"
+     * para quem tem três no banco mal classificados seria falso, e mandaria a
+     * pessoa para a tela errada. Aqui um manda enviar extrato e o outro manda
+     * revisar.
+     */
+    case "primeiro-mes-da-conta":
+      return (
+        <p className="text-xs leading-relaxed text-dim">
+          Este é o primeiro mês da conta, então ainda não há com o que comparar.
+          As barras já estão aqui, e cada extrato novo acrescenta uma.{" "}
+          <Link href="/upload" className="underline underline-offset-4">
+            Enviar outro extrato
+          </Link>
+          .
+        </p>
+      );
+
+    case "falta-classificar":
+      return (
+        <p className="text-xs leading-relaxed text-gold">
+          {leitura.descartados === 1
+            ? "Há um mês anterior aqui, mas ele não está classificado o bastante para servir de comparação"
+            : `Há ${leitura.descartados} meses anteriores aqui, e nenhum está classificado o bastante para servir de comparação`}{" "}
+          — a média mentiria para baixo.{" "}
+          <Link href="/revisao" className="underline underline-offset-4">
+            Revisar os pendentes
+          </Link>
+          .
+        </p>
+      );
+  }
 }
 
 function Diferenca({ linha }: { linha: LinhaDoComparativo }) {

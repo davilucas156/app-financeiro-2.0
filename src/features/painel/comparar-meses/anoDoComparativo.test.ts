@@ -3,9 +3,10 @@ import {
   anoAnteriorDe,
   anoEscolhido,
   anosDoHistorico,
+  leituraDaMedia,
   mesesDoAno,
 } from "./anoDoComparativo";
-import type { MesComCobertura } from "./comparativo";
+import { compararMeses, type MesComCobertura } from "./comparativo";
 
 function mes(m: string, coberturaSaiuPct: number | null = 90): MesComCobertura {
   return { mes: m, coberturaSaiuPct };
@@ -147,5 +148,61 @@ describe("mesesDoAno", () => {
     ];
 
     expect(mesesDoAno(comPotes, "2026")).toEqual([comPotes[0]]);
+  });
+});
+
+describe("leituraDaMedia: o que a tela afirma quando o ano é curto (T136)", () => {
+  const mes = (m: string, coberturaSaiuPct = 100) => ({
+    mes: m,
+    coberturaSaiuPct,
+    potes: [],
+  });
+
+  /** O caminho da página: recorta pelo ano, compara, e lê o resultado. */
+  const ler = (historico: ReturnType<typeof mes>[], ano: string) => {
+    const mesMaisRecente = historico.at(-1)!.mes;
+    const { media } = compararMeses(mesesDoAno(historico, ano), mesMaisRecente);
+
+    return leituraDaMedia(media, anosDoHistorico(historico), ano);
+  };
+
+  it("com um mês só na conta, é o primeiro mês da conta", () => {
+    expect(ler([mes("2026-12")], "2026")).toEqual({
+      tipo: "primeiro-mes-da-conta",
+    });
+  });
+
+  it("⚠ no primeiro mês de um ano novo, NÃO é o primeiro mês da conta", () => {
+    const historico = [mes("2026-11"), mes("2026-12"), mes("2027-01")];
+
+    expect(ler(historico, "2027")).toEqual({
+      tipo: "primeiro-mes-do-ano",
+      anoAnterior: "2026",
+    });
+  });
+
+  it("aponta o ano anterior que a conta tem, mesmo com um buraco", () => {
+    expect(ler([mes("2024-05"), mes("2027-01")], "2027")).toEqual({
+      tipo: "primeiro-mes-do-ano",
+      anoAnterior: "2024",
+    });
+  });
+
+  it("⚠ mês mal classificado é falta de classificação, mesmo com ano anterior", () => {
+    const historico = [mes("2026-12"), mes("2027-01", 10), mes("2027-02")];
+
+    expect(ler(historico, "2027")).toEqual({
+      tipo: "falta-classificar",
+      descartados: 1,
+    });
+  });
+
+  it("com média, entrega a frase pronta", () => {
+    const historico = [mes("2026-12"), mes("2027-01"), mes("2027-02")];
+
+    expect(ler(historico, "2027")).toEqual({
+      tipo: "com-media",
+      frase: "comparado com janeiro",
+    });
   });
 });

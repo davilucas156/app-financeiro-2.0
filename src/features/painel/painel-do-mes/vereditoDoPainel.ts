@@ -4,7 +4,7 @@ import {
   vereditoDoMes,
   type Veredito,
 } from "@/features/painel/veredito-do-mes/veredito";
-import type { PoteNoPainel } from "./poteNoPainel";
+import type { PoteNoPainel } from "./painelDoMes.types";
 
 /**
  * A montagem do input do veredito a partir do que a tela do painel já tem.

@@ -39,7 +39,7 @@ type Props = DadosDoPainel & {
  *
  * ## A ordem da tela é a ordem da confiança
  *
- * Mês → entrou/saiu/diferença → cobertura → renda declarada → potes.
+ * Mês → entrou/saiu/diferença → cobertura → veredito → renda declarada → potes.
  *
  * A renda vem **antes** dos potes de propósito: ela é a régua de todas as metas
  * que aparecem embaixo. Escondida numa tela de configuração, as metas
@@ -104,7 +104,13 @@ export function TelaDoPainel({
 
       <FaixaDoVeredito veredito={veredito} />
 
-      <CampoDeRenda mes={mes} renda={renda} />
+      {/*
+        ⚠ **A `key` leva o mês, e não é enfeite.** Trocar de aba só muda o
+        `?mes=`, e o Next não remonta a página por causa disso: sem a `key`, o
+        editor aberto em junho continuava aberto em julho, com o valor de junho,
+        e "Salvar" o gravava em julho.
+      */}
+      <CampoDeRenda key={`renda-${mes}`} mes={mes} renda={renda} />
 
       <SectionTitle>Os potes</SectionTitle>
 
@@ -167,7 +173,13 @@ export function TelaDoPainel({
         não o que se esbarra rolando — e é a mesma razão de ele não ficar junto
         das abas, onde o dedo passa todo dia.
       */}
-      <RemoverOMes mes={mes} />
+      {/*
+        ⚠ **A `key` leva o mês** pelo mesmo motivo da `CampoDeRenda`, e aqui o
+        preço era maior: a confirmação aberta num mês passava a apontar para
+        outro — inclusive logo depois de uma remoção, com o botão vermelho de
+        pé. O prefixo é obrigatório: os dois são irmãos, e chaves iguais colidem.
+      */}
+      <RemoverOMes key={`remover-${mes}`} mes={mes} />
     </>
   );
 }

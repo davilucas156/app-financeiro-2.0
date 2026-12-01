@@ -6,7 +6,7 @@ import type { CategoriaEscolhivel } from "@/features/classificacao/revisar-lanca
 import { ListaDeCategorias } from "@/features/classificacao/revisar-lancamento/ListaDeCategorias";
 import { decidir } from "@/features/classificacao/revisar-lancamento/decidirLancamento.action";
 import { FALHA_DE_CONEXAO } from "@/lib/falhaDeConexao";
-import type { LancamentoNoPainel } from "@/features/painel/painel-do-mes/poteNoPainel";
+import type { LancamentoNoPainel } from "@/features/painel/painel-do-mes/painelDoMes.types";
 import { avisoDaTroca, ehTrocaDeVerdade } from "./troca";
 
 /**

@@ -77,8 +77,9 @@ export type MediaDoComparativo =
       /**
        * ⚠ **Dois motivos, e a diferença entre eles é acionável.**
        *
-       * `"primeiro-mes"` manda para o `/upload`: não há o que comparar porque
-       * não há outro mês.
+       * `"primeiro-mes"`: não há mês anterior **entre os recebidos** — que
+       * podem ser os de um ano só. Se é o primeiro da conta, quem diz é a
+       * `leituraDaMedia`.
        *
        * `"anteriores-descartados"` manda para a `/revisao`: os meses existem,
        * e o que falta é classificação. Dizer "volte quando tiver dois meses"

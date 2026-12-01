@@ -8,6 +8,7 @@ import {
 } from "@/db/schema";
 import { getDb } from "@/lib/db";
 import type { TransacaoDoBanco } from "@/lib/transacaoDoBanco";
+import { oAjusteAindaVale } from "./desfazerAjuste";
 import type { ItemDoAjuste } from "./itemDoAjuste";
 
 /**
@@ -21,11 +22,11 @@ import type { ItemDoAjuste } from "./itemDoAjuste";
  *
  * ## Só desfaz o que o ajuste ainda é a última palavra
  *
- * Cada lançamento gravado pelo ajuste carrega o `instante` dele
- * (`classificado_em` ao mover, `tirado_por_voce_em` ao tirar). Se **algum** já
- * não o tem — alguém trocou a categoria, trouxe de volta — desfazer pisaria na
- * decisão nova. Nesse caso **nada** é restaurado: desfazer metade de um lote
- * deixaria a conta num estado que ninguém escolheu.
+ * Se **algum** lançamento foi mexido depois — alguém trocou a categoria, trouxe
+ * de volta, apagou a categoria — desfazer pisaria na decisão nova. Nesse caso
+ * **nada** é restaurado: desfazer metade de um lote deixaria a conta num estado
+ * que ninguém escolheu. Como se sabe está em `oAjusteAindaVale`
+ * (`desfazerAjuste.ts`).
  *
  * ## Não existe refazer
  *
@@ -79,22 +80,13 @@ export async function desfazerAjuste(
       )
       .for("update");
 
-    // Sem isto, o `every` logo abaixo passaria numa lista vazia e a tela diria
-    // "Desfeito" sem ter voltado nada.
+    // Antes da guarda porque a frase é outra: sumir não é ter sido mexido.
     if (atuais.length === 0) {
       await apagarSombra();
       return { ok: false as const, erro: LANCAMENTOS_SUMIRAM };
     }
 
-    const instante = sombra.instante.getTime();
-
-    const aindaDoAjuste = atuais.every((a) =>
-      sombra.acao === "mover"
-        ? a.classificadoEm?.getTime() === instante
-        : a.tiradoPorVoceEm?.getTime() === instante,
-    );
-
-    if (!aindaDoAjuste) {
+    if (!oAjusteAindaVale(sombra, atuais)) {
       await apagarSombra();
       return { ok: false as const, erro: MUDOU_DEPOIS };
     }
@@ -132,7 +124,14 @@ export async function desfazerAjuste(
   });
 }
 
-/** Quais dos ids guardados ainda existem **nesta conta**. */
+/**
+ * Quais dos ids guardados ainda existem **nesta conta**.
+ *
+ * ⚠ **`key share` segura a linha até o fim da transação.** Sem a trava, uma
+ * categoria ou regra apagada entre esta leitura e o `update` derrubaria o
+ * desfazer na chave estrangeira. É a trava mais fraca: só barra quem apaga a
+ * linha, muda a chave dela ou a trava para isso.
+ */
 async function existentes(
   tx: TransacaoDoBanco,
   tabela: typeof categories | typeof classificationRules,
@@ -149,13 +148,31 @@ async function existentes(
   const linhas = await tx
     .select({ id: tabela.id })
     .from(tabela)
-    .where(and(inArray(tabela.id, ids), eq(tabela.userId, userId)));
+    .where(and(inArray(tabela.id, ids), eq(tabela.userId, userId)))
+    .for("key share");
 
   return new Set(linhas.map((l) => l.id));
 }
 
+/** Todas as colunas que o desfazer grava. Faltar ou sobrar uma não compila. */
+type EstadoRestaurado = Required<
+  Pick<
+    typeof transactions.$inferInsert,
+    | "categoriaId"
+    | "classificadoPor"
+    | "regraId"
+    | "regraChave"
+    | "fonteDaSugestao"
+    | "classificadoEm"
+    | "tiradoPorVoceEm"
+    | "status"
+    | "motivo"
+  >
+>;
+
 /**
- * O lançamento como ele estava — com uma guarda, como a de `desfazerDecisao`.
+ * O lançamento como ele estava — com uma guarda, como a do `restaurar` de
+ * `revisar-lancamento/desfazer.ts`.
  *
  * ⚠ **Categoria que já não existe**: restaurar `classificado_por` com
  * `categoria_id` nulo bateria no `transactions_classificacao_ck`. O lançamento
@@ -172,8 +189,11 @@ function restaurar(
   item: ItemDoAjuste,
   categorias: Set<string>,
   regras: Set<string>,
-) {
-  const comum = { tiradoPorVoceEm: null };
+): EstadoRestaurado {
+  // O `satisfies` é necessário: chave a mais que entra por spread não é conferida.
+  const comum = {
+    tiradoPorVoceEm: null,
+  } satisfies Partial<EstadoRestaurado>;
 
   if (item.categoriaId !== null && !categorias.has(item.categoriaId)) {
     return {

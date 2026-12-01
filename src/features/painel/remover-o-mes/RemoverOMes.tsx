@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition, useActionState } from "react";
+import { useState, useTransition, useActionState } from "react";
 import { Button } from "@/components/ui/Button";
 import { erroDoActionState } from "@/lib/erroDoActionState";
 import { FALHA_DE_CONEXAO } from "@/lib/falhaDeConexao";
@@ -54,20 +54,25 @@ export function RemoverOMes({ mes }: { mes: string }) {
   const [erro, setErro] = useState<string | null>(null);
   const [pedindo, comecarAPedir] = useTransition();
 
-  const [resultado, agir, apagando] = useActionState<
-    ResultadoDaRemocao | null,
-    FormData
-  >(removerMes, null);
-
   /*
    * ⚠ **Sai sem `?mes=`, e é isso que faz funcionar.** A rota cai no padrão, que
    * é o mês mais recente com movimento. Escolher o vizinho na mão seria uma
    * segunda regra de qual mês abrir, e ela divergiria da primeira no dia em que
    * o vizinho também não tivesse movimento.
+   *
+   * ⚠ **A navegação mora dentro da ação, e não num `useEffect`.** O painel monta
+   * este componente com o mês na `key`: a tela revalidada já chega com outro
+   * mês, e a instância que pediu a remoção pode sair antes de um efeito rodar.
+   * Aqui a navegação não depende de ela continuar montada.
    */
-  useEffect(() => {
-    if (resultado?.ok) router.replace("/dashboard");
-  }, [resultado, router]);
+  const [resultado, agir, apagando] = useActionState<
+    ResultadoDaRemocao | null,
+    FormData
+  >(async (anterior, dados) => {
+    const resposta = await removerMes(anterior, dados);
+    if (resposta.ok) router.replace("/dashboard");
+    return resposta;
+  }, null);
 
   function pedirOResumo() {
     setErro(null);

@@ -4,7 +4,8 @@ import { SectionTitle } from "@/components/ui/SectionTitle";
 import { Voltar } from "@/components/ui/Voltar";
 import { AbasDoPainel } from "@/features/painel/navegar-entre-meses/AbasDoPainel";
 import { hrefDoComparativo } from "@/features/painel/navegar-entre-meses/hrefs";
-import { anoAnteriorDe } from "./anoDoComparativo";
+import { CaminhosDoPrimeiroExtrato } from "@/features/painel/painel-do-mes/CaminhosDoPrimeiroExtrato";
+import { leituraDaMedia, type LeituraDaMedia } from "./anoDoComparativo";
 import { CartoesDoAno } from "./CartoesDoAno";
 import { SecaoDoComparativo } from "./SecaoDoComparativo";
 import { SeletorDeAno } from "./SeletorDeAno";
@@ -86,18 +87,13 @@ export function TelaDoComparativo({
           emoji="📊"
           titulo="Nenhum mês no banco ainda"
           descricao="O comparativo compara meses. Envie o primeiro extrato e ele começa a se montar sozinho."
-          acao={
-            <Link
-              href="/upload"
-              className="inline-flex min-h-11 items-center rounded-card bg-primary px-5 text-sm font-bold text-bg transition-colors hover:bg-orange"
-            >
-              Enviar extrato
-            </Link>
-          }
+          acao={<CaminhosDoPrimeiroExtrato />}
         />
       </>
     );
   }
+
+  const leitura = leituraDaMedia(comparativo.media, anos, ano);
 
   return (
     <>
@@ -107,7 +103,12 @@ export function TelaDoComparativo({
         está. É o pedido do Davi ao pé da letra — no painel original dele, a
         fileira era global e a última aba era esta tela.
       */}
-      <AbasDoPainel meses={meses} mes={mesMaisRecente} aqui="comparativo" />
+      <AbasDoPainel
+        meses={meses}
+        mes={mesMaisRecente}
+        aqui="comparativo"
+        anoAberto={ano}
+      />
 
       {/*
         A volta explícita continua, como na `/categorias` e na `/configuracoes`
@@ -128,7 +129,7 @@ export function TelaDoComparativo({
       <SectionTitle>Comparativo {ano}</SectionTitle>
       <SeletorDeAno anos={anos} ano={ano} />
 
-      <AvisoDeAnoCurto comparativo={comparativo} anos={anos} ano={ano} />
+      <AvisoDeAnoCurto leitura={leitura} ano={ano} />
 
       <CartoesDoAno cartoes={cartoes} potes={potes} ano={ano} />
 
@@ -136,6 +137,7 @@ export function TelaDoComparativo({
         <SecaoDoComparativo
           comparativo={comparativo}
           potes={potes}
+          leitura={leitura}
           mesDeReferencia={mesMaisRecente}
           categoriasParaAjustar={categoriasParaAjustar}
           destinos={destinos}
@@ -150,36 +152,31 @@ export function TelaDoComparativo({
  *
  * ⚠ **Em janeiro, a média se cala mesmo com um ano inteiro de dado atrás.** Não
  * há mês anterior *dentro do ano*, e é assim que o recorte funciona. Sem esta
- * linha, quem acabou de virar o ano abre a tela, vê "este é o primeiro mês" e
- * conclui que o app perdeu o histórico dele.
+ * linha, quem acabou de virar o ano pode concluir que o app perdeu o histórico
+ * dele.
  *
- * Só aparece quando **existe** ano anterior na conta: para quem realmente está
- * no primeiro mês, a frase da `SecaoDoComparativo` já diz a coisa certa e manda
- * para o `/upload`.
+ * ⚠ **Só fala na virada do ano, e aí é a única a falar:** a frase das barras se
+ * cala nesse caso. Fica no topo porque os cartões vêm antes das barras. Os
+ * outros motivos de não haver média são da `SecaoDoComparativo`.
  */
 function AvisoDeAnoCurto({
-  comparativo,
-  anos,
+  leitura,
   ano,
 }: {
-  comparativo: Comparativo;
-  anos: string[];
+  leitura: LeituraDaMedia;
   ano: string;
 }) {
-  if (comparativo.media.pode) return null;
-
-  const anterior = anoAnteriorDe(anos, ano);
-
-  if (anterior === undefined) return null;
+  if (leitura.tipo !== "primeiro-mes-do-ano") return null;
 
   return (
     <p className="mt-3 text-xs leading-relaxed text-dim">
-      {ano} ainda não tem meses suficientes para uma média.{" "}
+      Por enquanto, {ano} só tem um mês aqui. A média compara meses do mesmo
+      ano, então ainda não há com o que comparar.{" "}
       <Link
-        href={hrefDoComparativo(anterior)}
+        href={hrefDoComparativo(leitura.anoAnterior)}
         className="text-text underline underline-offset-4"
       >
-        Ver {anterior}
+        Ver {leitura.anoAnterior}
       </Link>
       .
     </p>

@@ -253,8 +253,9 @@ export function AjusteEmVariosMeses({
     >
       <p className="text-xs font-bold">Ajustar vários meses · {poteNome}</p>
       <p className="mt-1 text-2xs leading-relaxed text-dim">
-        Corrige o que já está gravado, nos meses que você marcar. Os próximos
-        extratos não mudam.
+        Corrige o que já está gravado, nos meses que você marcar. A
+        classificação automática dos próximos extratos não muda, mas as
+        sugestões da revisão podem levar o ajuste em conta.
       </p>
 
       {fase === "sucesso" || fase === "desfeito" ? (

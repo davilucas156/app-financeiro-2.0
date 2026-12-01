@@ -36,7 +36,7 @@ import { rendaDoMes } from "@/features/painel/renda-do-mes/rendaDoMes.service";
 import type { RendaDeclarada } from "@/features/painel/renda-do-mes/rendaDeclarada";
 import type { Direcao } from "@/features/upload/ler-arquivo/lancamentos";
 import { ehEntradaDeTransferenciaPropria } from "@/features/upload/ler-arquivo/transferenciaPropria";
-import type { LancamentoNoPainel, PoteNoPainel } from "./poteNoPainel";
+import type { LancamentoNoPainel, PoteNoPainel } from "./painelDoMes.types";
 
 /**
  * O que o painel lê (tarefas D1 e D3).

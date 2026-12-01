@@ -11,12 +11,8 @@ import {
 import { insightDoPote } from "@/features/painel/veredito-do-mes/insightDoPote";
 import { TrocarCategoria } from "@/features/painel/trocar-categoria/TrocarCategoria";
 import { idDoCartaoDoPote } from "@/features/painel/navegar-entre-meses/hrefs";
-import {
-  estadoDoPote,
-  legendaDoPote,
-  type EstadoDoPote,
-  type PoteNoPainel,
-} from "./poteNoPainel";
+import type { PoteNoPainel } from "./painelDoMes.types";
+import { estadoDoPote, legendaDoPote, type EstadoDoPote } from "./poteNoPainel";
 
 /**
  * Um pote, com barra, e o que há dentro dele (tarefas B2 e B3).
@@ -49,10 +45,17 @@ export function CartaoDoPote({
    * ⚠ **Só vale na montagem** — é o valor inicial do `useState`, e o clique
    * continua mandando depois. ⚠ **Pote vazio não abre**, como o botão, que já é
    * desabilitado nele: abrir um cartão sem lista mostraria um corpo em branco.
+   * Depois da montagem, quem garante isso é o `mostrando`.
    */
   abertoDeInicio?: boolean;
 }) {
   const [aberto, setAberto] = useState(abertoDeInicio && pote.lancamentos > 0);
+  /*
+   * ⚠ **Derivado, porque o pote pode esvaziar com o cartão aberto.** A `key` é
+   * o id do pote, igual em todo mês: trocar de aba, ou mover o último
+   * lançamento, deixava o corpo em branco com o botão desabilitado.
+   */
+  const mostrando = aberto && pote.lancamentos > 0;
 
   const meta = metaDoPote({
     percentual: pote.percentual,
@@ -77,7 +80,7 @@ export function CartaoDoPote({
       <button
         type="button"
         onClick={() => setAberto((a) => !a)}
-        aria-expanded={aberto}
+        aria-expanded={mostrando}
         disabled={pote.lancamentos === 0}
         className="flex w-full items-start gap-3 p-4 text-left transition-colors enabled:hover:bg-card2 disabled:cursor-default"
       >
@@ -136,7 +139,7 @@ export function CartaoDoPote({
         </span>
       </button>
 
-      {aberto && (
+      {mostrando && (
         <DentroDoPote pote={pote} meta={meta} categorias={categorias} />
       )}
     </div>

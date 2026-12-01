@@ -1,5 +1,5 @@
 import { anoDoMes } from "@/lib/mes";
-import type { MesComCobertura } from "./comparativo";
+import type { MediaDoComparativo, MesComCobertura } from "./comparativo";
 
 /**
  * O recorte por ano do comparativo (spec 12, tarefa A1).
@@ -68,6 +68,44 @@ export function anoEscolhido(
  */
 export function anoAnteriorDe(anos: string[], ano: string): string | undefined {
   return anos.filter((a) => a < ano).at(-1);
+}
+
+/** O que a `/comparativo` pode afirmar sobre a média do ano mostrado. */
+export type LeituraDaMedia =
+  | { tipo: "com-media"; frase: string }
+  | { tipo: "primeiro-mes-da-conta" }
+  | { tipo: "primeiro-mes-do-ano"; anoAnterior: string }
+  | { tipo: "falta-classificar"; descartados: number };
+
+/**
+ * Junta a média, calculada **dentro de um ano**, com o que a conta tem fora
+ * dele.
+ *
+ * ⚠ **`"primeiro-mes"` não quer dizer primeiro mês da conta.** Quer dizer que
+ * não há mês anterior **no recorte** que a `mediaDoComparativo` recebeu. Na
+ * virada do ano a conta pode ter doze meses atrás, e a tela chegou a afirmar
+ * que aquele era o primeiro dela (T136). Só é o primeiro da conta quando também
+ * não existe ano anterior.
+ *
+ * É a única regra do aviso do topo e da frase das barras: com uma cada, as duas
+ * apareciam juntas e se contradiziam.
+ */
+export function leituraDaMedia(
+  media: MediaDoComparativo,
+  anos: string[],
+  ano: string,
+): LeituraDaMedia {
+  if (media.pode) return { tipo: "com-media", frase: media.frase };
+
+  if (media.motivo === "anteriores-descartados") {
+    return { tipo: "falta-classificar", descartados: media.descartados };
+  }
+
+  const anterior = anoAnteriorDe(anos, ano);
+
+  return anterior === undefined
+    ? { tipo: "primeiro-mes-da-conta" }
+    : { tipo: "primeiro-mes-do-ano", anoAnterior: anterior };
 }
 
 /**

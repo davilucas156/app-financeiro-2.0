@@ -90,4 +90,18 @@ describe("a legenda embaixo da barra", () => {
     expect(legendaDoPote("normal", p, 0.4)).toBe("40% da meta");
     expect(legendaDoPote("estourado", p, 1.25)).toBe("125% da meta");
   });
+
+  it("⚠ meta zerada diz que está zerada, e não 'sem meta' (D131)", () => {
+    // Nos estados com meta, só falta fração quando a meta é R$ 0,00.
+    expect(legendaDoPote("estourado", p, null)).toBe("meta está zerada");
+    expect(legendaDoPote("normal", p, null)).toBe("meta está zerada");
+  });
+
+  it("⚠ o arredondamento não cruza a meta", () => {
+    expect(legendaDoPote("estourado", p, 120_001 / 120_000)).toBe(
+      "101% da meta",
+    );
+    expect(legendaDoPote("normal", p, 119_999 / 120_000)).toBe("99% da meta");
+    expect(legendaDoPote("normal", p, 1)).toBe("100% da meta");
+  });
 });

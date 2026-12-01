@@ -1,72 +1,12 @@
-import type { Direcao } from "@/features/upload/ler-arquivo/lancamentos";
+import type { PoteNoPainel } from "./painelDoMes.types";
 
 /**
- * O que a tela do painel precisa saber de um pote (tarefas B2 e B3).
+ * Como a tela lê um pote do painel (tarefas B2 e B3).
  *
  * Puro, e num `.ts` de propósito: os componentes são `.tsx` e o Vitest só olha
  * `.ts`. A decisão que vale teste é `estadoDoPote` — os quatro estados que a
  * tela precisa distinguir **sem ler o número**.
  */
-
-export type CategoriaNoPainel = {
-  id: string;
-  nome: string;
-  emoji: string;
-  totalCentavos: number;
-  lancamentos: number;
-};
-
-export type LancamentoNoPainel = {
-  id: string;
-  data: string;
-  descricao: string;
-  valorCentavos: number;
-  direcao: Direcao;
-  categoriaId: string;
-  categoriaNome: string;
-  categoriaEmoji: string;
-  /**
-   * A frase que responde "por que isso caiu aqui?" (C3).
-   *
-   * Seis meses depois, a resposta tem de estar na tela — e não num `join` que
-   * ninguém vai escrever.
-   */
-  procedencia: string;
-  /**
-   * A classificação veio de uma regra? (D4 da spec 04)
-   *
-   * A procedência acima é frase para ler; esta é o sinal para decidir. Trocar
-   * a categoria de um lançamento que veio de regra precisa avisar que **a
-   * regra continua valendo** — e "a frase começa com 'uma regra'" seria uma
-   * condição de tela apoiada em texto.
-   */
-  veioDeRegra: boolean;
-  /** Par de valor idêntico dentro do pote (A4). */
-  conferir: boolean;
-  /**
-   * Entrada que é você movendo dinheiro entre contas suas, num pote de gasto.
-   * Ela está na lista, mas **não abate** o pote — a tela precisa dizer isso,
-   * senão a soma parece não fechar com a lista.
-   */
-  deVoceMesmo: boolean;
-};
-
-export type PoteNoPainel = {
-  id: string;
-  slug: string;
-  nome: string;
-  emoji: string;
-  /** Hex ou `var(--color-…)`, direto do banco — nunca token do Tailwind. */
-  cor: string;
-  tipo: "gasto" | "renda";
-  percentual: number | null;
-  /** "eventual", "sem meta" — o texto que `potes-padrao.ts` guarda. */
-  observacao: string | null;
-  totalCentavos: number;
-  lancamentos: number;
-  categorias: CategoriaNoPainel[];
-  lista: LancamentoNoPainel[];
-};
 
 /**
  * Os quatro estados, mais o normal.
@@ -78,7 +18,7 @@ export type PoteNoPainel = {
  * |---|---|
  * | `vazio` | Nada caiu aqui |
  * | `negativo` | Reembolso maior que o gasto |
- * | `normal` com zero | Entrou e saiu o mesmo — os dois lançamentos estão na lista |
+ * | `normal` com zero | A soma deu zero com lançamento na lista: entrou e saiu o mesmo, ou é transferência sua, que não abate |
  *
  * A ordem das perguntas importa: **vazio vem antes de tudo**, porque um pote
  * sem lançamento nenhum não estourou coisa alguma, e "sem meta" vem antes de
@@ -105,6 +45,10 @@ export function estadoDoPote(
  * `potes-padrao.ts` é explícito e a regra vale aqui: **nunca mostrar "0%"** num
  * pote que não tem meta. Sem meta não há percentual nenhum a mostrar — há uma
  * observação ("eventual", "sem meta"), que é outra coisa.
+ *
+ * ⚠ **Meta zerada não é falta de meta** (D131): o pote tem percentual, e a meta
+ * deu R$ 0,00 porque ele é 0% ou a renda do mês é zero. Chamar de "sem meta"
+ * contradizia o vermelho de estourado e o "meta R$ 0,00" do mesmo cartão.
  */
 export function legendaDoPote(
   estado: EstadoDoPote,
@@ -119,8 +63,23 @@ export function legendaDoPote(
     case "negativo":
       return "devolveram mais do que saiu";
     default:
+      // Em `normal` e `estourado` há meta; sem fração, ela é zero.
       return fracao === null
-        ? (pote.observacao ?? "sem meta")
-        : `${Math.round(fracao * 100)}% da meta`;
+        ? "meta está zerada"
+        : `${porcentagemDaMeta(fracao)}% da meta`;
   }
+}
+
+/**
+ * ⚠ **O arredondamento não cruza a meta.** A cor compara centavos: R$ 1.200,01
+ * numa meta de R$ 1.200,00 é vermelho, e "100% da meta" ao lado diria que não
+ * passou. Só a meta exata mostra 100%.
+ */
+function porcentagemDaMeta(fracao: number): number {
+  const arredondada = Math.round(fracao * 100);
+
+  if (fracao > 1) return Math.max(101, arredondada);
+  if (fracao < 1) return Math.min(99, arredondada);
+
+  return 100;
 }

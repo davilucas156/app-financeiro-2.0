@@ -1,4 +1,4 @@
-import type { PoteNoPainel } from "@/features/painel/painel-do-mes/poteNoPainel";
+import type { PoteNoPainel } from "@/features/painel/painel-do-mes/painelDoMes.types";
 
 /**
  * O que o comparativo precisa saber de um pote: quem é e como se desenha.

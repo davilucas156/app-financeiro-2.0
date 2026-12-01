@@ -85,15 +85,18 @@ export function AbasDoPainel({
   meses,
   mes,
   aqui,
+  anoAberto,
 }: {
   /** Todos os meses da conta, do mais antigo ao mais novo. */
   meses: string[];
   /**
    * O mês de referência: no painel é o que se está vendo, no comparativo é o
-   * mais recente da conta. É dele que sai o ano para onde a aba leva.
+   * mais recente da conta. No painel, é dele que sai o ano para onde a aba leva.
    */
   mes: string;
   aqui: TelaDasAbas;
+  /** O ano que o comparativo está mostrando. O painel não passa. */
+  anoAberto?: string;
 }) {
   const fileira = useRef<HTMLDivElement>(null);
 
@@ -245,7 +248,11 @@ export function AbasDoPainel({
         )}
       </div>
 
-      <AbaDoComparativo meses={meses} mes={mes} aqui={aqui} />
+      <AbaDoComparativo
+        meses={meses}
+        ano={anoAberto ?? anoDoMes(mes)}
+        aqui={aqui}
+      />
     </nav>
   );
 }
@@ -304,17 +311,18 @@ function Seta({
  * a separa dos meses é a linha de baixo, que é separação mais forte do que um
  * risco de 1px.
  *
- * ⚠ **Leva o ano do mês de referência.** Sem isso, quem está olhando dezembro
- * de 2025 tocaria na aba e cairia em 2026, que é o padrão da rota — o ano do
- * mês mais recente da conta, não o do mês que ele estava vendo.
+ * ⚠ **Leva o ano que se está vendo.** No painel, é o do mês aberto: sem isso,
+ * quem está olhando dezembro de 2025 tocaria na aba e cairia em 2026, o padrão
+ * da rota. No comparativo, é o `anoAberto`: a aba marcada como página atual não
+ * pode levar a outro ano.
  */
 function AbaDoComparativo({
   meses,
-  mes,
+  ano,
   aqui,
 }: {
   meses: string[];
-  mes: string;
+  ano: string;
   aqui: TelaDasAbas;
 }) {
   if (meses.length < 2) return null;
@@ -323,7 +331,7 @@ function AbaDoComparativo({
 
   return (
     <Link
-      href={hrefDoComparativo(anoDoMes(mes))}
+      href={hrefDoComparativo(ano)}
       aria-current={marcada ? "page" : undefined}
       className={`pressiona mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-card border px-4 text-xs font-bold ${
         marcada

@@ -463,8 +463,9 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
 
 - **`ListaDeCategorias`** — `src/features/classificacao/revisar-lancamento/ListaDeCategorias.tsx`
   — seletor de categorias agrupado por pote, com busca. Usado pela `/revisao`
-  (`TelaDeRevisao`) e por `painel/trocar-categoria`. `atualId` marca a categoria
-  atual sem permitir tocá-la.
+  (`TelaDeRevisao`), por `painel/trocar-categoria` e pelo
+  `painel/ajustar-varios-meses`. `atualId` marca a categoria atual sem permitir
+  tocá-la.
 - **`categorias.ts`** (mesma pasta) — o tipo `CategoriaEscolhivel` e as funções
   puras `agruparPorPote` e `filtrarCategorias`. `gerir-regras` e `categorias/`
   importam só o tipo; o componente acima não é usado por elas.
@@ -507,7 +508,10 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
   `lerSelecao`/`lerPedido`); a prévia e o "Aplicar" leem pela **mesma consulta**
   (`lancamentosDoAjuste`) e a soma é `valorDoAjuste`, que usa o `entradaNaoAbate`
   do painel. O "Desfazer" não recebe estado do cliente: lê `ajuste_em_lote`
-  (uma linha por usuário, como o `decision_undo`). **É a única operação que
+  (uma linha por usuário, como o `decision_undo`), e só restaura se
+  `oAjusteAindaVale()` (`desfazerAjuste.ts`) disser que ninguém mexeu depois.
+  Caminho novo que grave em lançamento precisa ser conferido contra essa guarda.
+  **É a única operação que
   reescreve o passado de propósito**, e não toca em `classification_rules`.
 - **Limites de envio** — `src/features/upload/limites.ts` — `EXTENSOES_ACEITAS`
   (`as const`), `ACCEPT_DO_INPUT` (o `accept` do input), `LIMITE_EM_TEXTO` e
@@ -569,13 +573,18 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
   compõe `mesesDoAno` + `compararMeses` com o ano do `?ano=`. Recebe
   `cobertura`, não o histórico caro.
 - **`PoteDoComparativo`** — `src/features/painel/comparar-meses/poteDoComparativo.ts`
-  — `Pick` de `PoteNoPainel` (id, slug, nome, emoji, cor). Não redefina o pote à
-  mão.
+  — `Pick` de `PoteNoPainel` (id, slug, nome, emoji, cor), que mora em
+  `painel-do-mes/painelDoMes.types.ts`. Não redefina o pote à mão.
 - **`anoAnteriorDe()`** (com `anosDoHistorico`, `anoEscolhido`, `mesesDoAno`) —
   `src/features/painel/comparar-meses/anoDoComparativo.ts` — o recorte por ano.
   Passar só os meses de um ano recorta a tela inteira.
+- **`leituraDaMedia()`** (mesmo arquivo) — o que a `/comparativo` afirma sobre a
+  média. ⚠ O motivo `"primeiro-mes"` da `mediaDoComparativo` vale só para o
+  recorte recebido: não escreva "primeiro mês da conta" a partir dele.
 - **`PainelVazio`** — `src/features/painel/painel-do-mes/PainelVazio.tsx` — o
-  estado de quem não tem mês: aponta para `/upload` e para `/passos`.
+  estado de quem não tem mês: aponta para `/upload` e para `/passos`. Os dois
+  botões são o `CaminhosDoPrimeiroExtrato` (mesma pasta), que o comparativo vazio
+  também usa.
 - **`fraseDaCobertura()`** — `src/features/painel/somar-o-mes/fraseDaCobertura.ts`
   — o aviso de cobertura do topo do painel. Omite a parte sem dinheiro
   (`saiuPct`/`entrouPct` nulos) em vez de dizer "0%".

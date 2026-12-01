@@ -12,8 +12,9 @@ import type { FonteDeSugestao } from "@/features/classificacao/motor/sugestoes";
  * e o que voltaria seria uma string de qualquer jeito. Quem restaura converte.
  *
  * ⚠ **`categoriaId` e `regraId` aqui não têm chave estrangeira** — é json. O
- * restaurar confere se ainda existem antes de gravá-los, e o lançamento volta
- * pendente e limpo quando não existem (o mesmo que `desfazerDecisao` faz).
+ * restaurar confere se ainda existem antes de gravá-los. Sem a **categoria**, o
+ * lançamento volta pendente e limpo. Sem a **regra**, só o `regraId` fica nulo:
+ * categoria, status e `regraChave` voltam como estavam.
  */
 export type ItemDoAjuste = {
   id: string;

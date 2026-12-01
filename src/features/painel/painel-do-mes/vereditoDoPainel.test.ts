@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Cobertura } from "@/features/painel/somar-o-mes/cobertura";
-import type { PoteNoPainel } from "./poteNoPainel";
+import type { PoteNoPainel } from "./painelDoMes.types";
 import { vereditoDoPainel } from "./vereditoDoPainel";
 
 const RENDA = 400_000;
