@@ -124,20 +124,21 @@ export function SecaoDoComparativo({
                 )}
               </div>
 
-              {/* O botão some sozinho (devolve `null`) no pote sem categoria
-                  com lançamento no ano — e o fio junto, para não sobrar uma
-                  linha solta no rodapé do cartão. */}
-              {(categoriasParaAjustar[pote.id] ?? []).length > 0 && (
-                <div className="mt-3 border-t border-border pt-3">
-                  <AjusteEmVariosMeses
-                    poteNome={pote.nome}
-                    meses={linha.serie.map((v) => v.mes)}
-                    comAno={comAno}
-                    categorias={categoriasParaAjustar[pote.id]}
-                    destinos={destinos}
-                  />
-                </div>
-              )}
+              {/*
+                ⚠ **Montado sempre, mesmo sem categoria** (D81): é ele que guarda
+                o "Desfazer" do ajuste que acabou de esvaziar o pote. Quem decide
+                sumir é o componente, e aí o `empty:hidden` leva o fio junto,
+                para não sobrar uma linha solta no rodapé do cartão.
+              */}
+              <div className="mt-3 border-t border-border pt-3 empty:hidden">
+                <AjusteEmVariosMeses
+                  poteNome={pote.nome}
+                  meses={linha.serie.map((v) => v.mes)}
+                  comAno={comAno}
+                  categorias={categoriasParaAjustar[pote.id] ?? []}
+                  destinos={destinos}
+                />
+              </div>
             </Card>
           );
         })}

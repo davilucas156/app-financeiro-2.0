@@ -117,6 +117,50 @@ export function lerPedido(entrada: unknown): Lido<Pedido> {
 }
 
 /**
+ * Qual ajuste o "Desfazer" quer desfazer: o `instante` que o "Aplicar"
+ * devolveu para a tela (D81).
+ *
+ * ⚠ **É uma condição, e não estado.** Diz qual ajuste a tela está mostrando; o
+ * que volta continua saindo de `ajuste_em_lote`, no servidor. Carimbo velho ou
+ * inventado só leva à recusa.
+ */
+export function lerCarimbo(entrada: unknown): Lido<Date> {
+  if (typeof entrada !== "string") return { ok: false, erro: NAO_ENTENDI };
+
+  const data = new Date(entrada);
+
+  // Só o formato que o servidor emite: a volta tem de dar o mesmo texto.
+  if (Number.isNaN(data.getTime()) || data.toISOString() !== entrada) {
+    return { ok: false, erro: NAO_ENTENDI };
+  }
+
+  return { ok: true, valor: data };
+}
+
+/** O que foi gravado, como a tela de sucesso conta. */
+export type Feito = { ano: string; quantos: number } & (
+  { acao: "mover"; destinoNome: string } | { acao: "tirar" }
+);
+
+/**
+ * ⚠ **A frase leva o ano.** A mensagem continua na tela quando se troca de ano
+ * (T138), e sem ele pareceria falar do ano mostrado.
+ */
+export function fraseDoFeito(feito: Feito): string {
+  const { ano, quantos } = feito;
+
+  if (feito.acao === "tirar") {
+    return `${contar(quantos, `lançamento de ${ano} tirado`, `lançamentos de ${ano} tirados`)} do cálculo.`;
+  }
+
+  return `${contar(quantos, `lançamento de ${ano} movido`, `lançamentos de ${ano} movidos`)} para ${feito.destinoNome}.`;
+}
+
+export function fraseDoDesfeito(ano: string, quantos: number): string {
+  return `Desfeito. ${contar(quantos, `lançamento de ${ano} voltou ao que era`, `lançamentos de ${ano} voltaram ao que eram`)}.`;
+}
+
+/**
  * "Marcar até {mês}": todos os meses da lista **até ele, inclusive**.
  *
  * Mês que a lista não tem devolve **nada marcado** — marcar "até" um mês

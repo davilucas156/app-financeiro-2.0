@@ -508,7 +508,9 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
   `lerSelecao`/`lerPedido`); a prévia e o "Aplicar" leem pela **mesma consulta**
   (`lancamentosDoAjuste`) e a soma é `valorDoAjuste`, que usa o `entradaNaoAbate`
   do painel. O "Desfazer" não recebe estado do cliente: lê `ajuste_em_lote`
-  (uma linha por usuário, como o `decision_undo`), e só restaura se
+  (uma linha por usuário, como o `decision_undo`). Do cliente vem só o
+  `instante` que o "Aplicar" devolveu (`lerCarimbo`), e o servidor recusa,
+  **sem apagar a sombra**, se ela for de outro ajuste. Só restaura se
   `oAjusteAindaVale()` (`desfazerAjuste.ts`) disser que ninguém mexeu depois.
   Caminho novo que grave em lançamento precisa ser conferido contra essa guarda.
   **É a única operação que

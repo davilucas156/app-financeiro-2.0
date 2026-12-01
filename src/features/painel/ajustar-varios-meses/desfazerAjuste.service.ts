@@ -14,11 +14,17 @@ import type { ItemDoAjuste } from "./itemDoAjuste";
 /**
  * Desfazer o último ajuste em vários meses (spec 18, C5).
  *
- * ## Não recebe nada do cliente
+ * ## Do cliente vem só qual ajuste ele está vendo
  *
- * Qual ajuste volta, e como cada lançamento estava, sai de `ajuste_em_lote`,
- * sob o `user_id` da sessão — o mesmo princípio de `desfazerDecisao`. Não há id
- * do navegador para conferir porque não há id do navegador.
+ * Como cada lançamento estava sai de `ajuste_em_lote`, sob o `user_id` da sessão
+ * — o mesmo princípio de `desfazerDecisao`. O `instante` que chega de fora não
+ * escolhe nem descreve o que volta: é só uma condição.
+ *
+ * ## ⚠ Só desfaz o ajuste que a tela está mostrando (D81)
+ *
+ * Há uma sombra por conta, e cada cartão guarda o próprio "Desfazer". Sem a
+ * condição, o botão do pote A desfazia o ajuste feito depois no B, em outra aba
+ * inclusive, e dizia "Desfeito".
  *
  * ## Só desfaz o que o ajuste ainda é a última palavra
  *
@@ -30,8 +36,10 @@ import type { ItemDoAjuste } from "./itemDoAjuste";
  *
  * ## Não existe refazer
  *
- * A linha do desfazer sai junto, **de qualquer jeito**, inclusive na recusa: uma
- * sombra que não se aplica mais deixaria o botão aceso prometendo o que não dá.
+ * A linha do desfazer sai junto, inclusive na recusa: uma sombra que não se
+ * aplica mais deixaria o botão aceso prometendo o que não dá. ⚠ **Menos quando
+ * o carimbo é de outro ajuste:** aí ela é a do ajuste mais novo, que continua
+ * podendo ser desfeito.
  */
 
 export type ResultadoDoDesfazerAjuste =
@@ -39,6 +47,9 @@ export type ResultadoDoDesfazerAjuste =
 
 const NADA_PARA_DESFAZER =
   "Não há nada para desfazer. Recarregue a tela se ela parecer atrasada.";
+
+const FOI_SUBSTITUIDO =
+  "Esse ajuste já foi substituído por outro mais recente. Nada foi alterado.";
 
 const LANCAMENTOS_SUMIRAM =
   "Os lançamentos desse ajuste não existem mais, então não há o que desfazer.";
@@ -48,6 +59,7 @@ const MUDOU_DEPOIS =
 
 export async function desfazerAjuste(
   userId: string,
+  instanteVisto: Date,
 ): Promise<ResultadoDoDesfazerAjuste> {
   const db = getDb();
 
@@ -60,6 +72,11 @@ export async function desfazerAjuste(
       .limit(1);
 
     if (!sombra) return { ok: false as const, erro: NADA_PARA_DESFAZER };
+
+    // ⚠ Sai **sem** `apagarSombra`: esta sombra é de outro ajuste.
+    if (sombra.instante.getTime() !== instanteVisto.getTime()) {
+      return { ok: false as const, erro: FOI_SUBSTITUIDO };
+    }
 
     const apagarSombra = () =>
       tx.delete(ajusteEmLote).where(eq(ajusteEmLote.userId, userId));

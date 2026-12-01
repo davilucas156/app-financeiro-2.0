@@ -34,7 +34,8 @@ import { lancamentosDoAjuste } from "./lancamentosDoAjuste.service";
  */
 
 export type ResultadoDoAjuste =
-  { ok: true; quantos: number } | { ok: false; erro: string };
+  /** `instante`: o carimbo que o "Desfazer" devolve para dizer qual ajuste é. */
+  { ok: true; quantos: number; instante: string } | { ok: false; erro: string };
 
 const DESTINO_NAO_ENCONTRADO =
   "A categoria de destino não existe mais. Recarregue a tela.";
@@ -161,6 +162,10 @@ export async function aplicarAjuste(
       );
     }
 
-    return { ok: true as const, quantos: gravados.length };
+    return {
+      ok: true as const,
+      quantos: gravados.length,
+      instante: instante.toISOString(),
+    };
   });
 }

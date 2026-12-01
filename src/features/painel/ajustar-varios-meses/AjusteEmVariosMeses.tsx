@@ -18,7 +18,15 @@ import { aplicarOAjuste } from "./aplicarAjuste.action";
 import { desfazerOAjuste } from "./desfazerAjuste.action";
 import { preverAjuste } from "./previaDoAjuste.action";
 import type { ResultadoDaPrevia } from "./previaDoAjuste.service";
-import { fraseDaPrevia, mesesAte, podeAplicar, type Acao } from "./ajuste";
+import {
+  fraseDaPrevia,
+  fraseDoDesfeito,
+  fraseDoFeito,
+  mesesAte,
+  podeAplicar,
+  type Acao,
+  type Feito,
+} from "./ajuste";
 
 /**
  * "Ajustar vários meses" — mover ou tirar do cálculo uma categoria inteira,
@@ -33,15 +41,31 @@ import { fraseDaPrevia, mesesAte, podeAplicar, type Acao } from "./ajuste";
  *
  * ## O desfazer não manda estado nenhum
  *
- * `desfazerOAjuste` não recebe argumento: o servidor guardou, na mesma
- * transação do "Aplicar", como cada lançamento estava.
+ * `desfazerOAjuste` recebe só o carimbo do ajuste que este cartão mostra: o
+ * servidor guardou, na mesma transação do "Aplicar", como cada lançamento
+ * estava, e recusa se houve outro ajuste depois (D81).
+ *
+ * ## ⚠ O sucesso sobrevive ao que muda em volta
+ *
+ * Trocar de ano não remonta o componente, e aplicar pode esvaziar a última
+ * categoria do pote. Nos dois casos a mensagem fica, porque o "Desfazer" só
+ * existe aqui. O que ainda não foi aplicado é limpo na troca de ano (T138).
  *
  * ⚠ **A palavra "regra" não aparece na tela, de propósito** (Descoberta 2 da
  * spec): quem lê "regra" espera que o próximo extrato mude, e não muda. Isto
  * corrige o que **já está gravado**.
  */
 
-type Fase = "formulario" | "sucesso" | "desfeito";
+/**
+ * ⚠ **O sucesso guarda uma cópia do que foi enviado.** Lido do formulário, o
+ * texto mudaria junto com ele.
+ */
+type Fase =
+  | { nome: "formulario" }
+  | { nome: "sucesso"; instante: string; feito: Feito }
+  | { nome: "desfeito"; ano: string; quantos: number };
+
+const NO_FORMULARIO: Fase = { nome: "formulario" };
 
 export type CategoriaParaAjustar = {
   id: string;
@@ -69,14 +93,13 @@ export function AjusteEmVariosMeses({
 }) {
   const idDoPainel = useId();
   const [aberto, setAberto] = useState(false);
-  const [fase, setFase] = useState<Fase>("formulario");
+  const [fase, setFase] = useState<Fase>(NO_FORMULARIO);
   const [categoriaId, setCategoriaId] = useState<string | null>(null);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [acao, setAcao] = useState<Acao | null>(null);
   const [destino, setDestino] = useState<CategoriaEscolhivel | null>(null);
   const [escolhendoDestino, setEscolhendoDestino] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [quantosAplicados, setQuantosAplicados] = useState(0);
   const [gravando, iniciar] = useTransition();
 
   /*
@@ -144,7 +167,7 @@ export function AjusteEmVariosMeses({
     });
 
   const limpar = () => {
-    setFase("formulario");
+    setFase(NO_FORMULARIO);
     setCategoriaId(null);
     setMarcados(new Set());
     setAcao(null);
@@ -159,8 +182,38 @@ export function AjusteEmVariosMeses({
     setAberto(false);
   };
 
+  /*
+   * ⚠ **Ajuste de estado durante o render, e não num efeito:** a tela do outro
+   * ano não chega a ser desenhada com a escolha deste. Enquanto grava, espera:
+   * se der certo, o sucesso fica; se falhar, a mensagem não pode sumir calada.
+   */
+  const anoNaTela = anoDoMes(meses.at(-1) ?? "");
+  const [anoVisto, setAnoVisto] = useState(anoNaTela);
+
+  if (anoNaTela !== anoVisto && !gravando) {
+    setAnoVisto(anoNaTela);
+
+    if (fase.nome !== "sucesso") {
+      limpar();
+      if (erro === null) setAberto(false);
+      else setErro(erro);
+    }
+  }
+
   const aplicar = () => {
     if (categoriaId === null || acao === null || !dadosDaPrevia) return;
+
+    const escolha =
+      acao === "tirar"
+        ? ({ acao } as const)
+        : destino
+          ? ({ acao, destino } as const)
+          : null;
+
+    if (escolha === null) return;
+
+    // Todos os meses marcados são do ano que está na tela.
+    const ano = anoDoMes(mesesMarcados[0]);
 
     const base = {
       categoriaId,
@@ -173,9 +226,9 @@ export function AjusteEmVariosMeses({
 
       try {
         const r = await aplicarOAjuste(
-          acao === "mover" && destino
-            ? { ...base, acao, destinoId: destino.id }
-            : { ...base, acao },
+          escolha.acao === "mover"
+            ? { ...base, acao: escolha.acao, destinoId: escolha.destino.id }
+            : { ...base, acao: escolha.acao },
         );
 
         if (!r.ok) {
@@ -183,27 +236,38 @@ export function AjusteEmVariosMeses({
           return;
         }
 
-        setQuantosAplicados(r.quantos);
-        setFase("sucesso");
+        setFase({
+          nome: "sucesso",
+          instante: r.instante,
+          feito:
+            escolha.acao === "mover"
+              ? {
+                  acao: escolha.acao,
+                  ano,
+                  quantos: r.quantos,
+                  destinoNome: escolha.destino.nome,
+                }
+              : { acao: escolha.acao, ano, quantos: r.quantos },
+        });
       } catch {
         setErro(FALHA_DE_CONEXAO);
       }
     });
   };
 
-  const desfazer = () =>
+  const desfazer = (instante: string, ano: string) =>
     iniciar(async () => {
       setErro(null);
 
       try {
-        const r = await desfazerOAjuste();
+        const r = await desfazerOAjuste(instante);
 
         if (!r.ok) {
           setErro(r.erro);
           return;
         }
 
-        setFase("desfeito");
+        setFase({ nome: "desfeito", ano, quantos: r.quantos });
       } catch {
         setErro(FALHA_DE_CONEXAO);
       }
@@ -217,9 +281,16 @@ export function AjusteEmVariosMeses({
       return novo;
     });
 
-  // Pote sem nenhuma categoria com lançamento no ano: nada a ajustar, e um
-  // botão que só leva a "nenhum lançamento" seria ruído em cada cartão.
-  if (categorias.length === 0) return null;
+  /*
+   * Pote sem nenhuma categoria com lançamento no ano: nada a ajustar, e um botão
+   * que só leva a "nenhum lançamento" seria ruído em cada cartão.
+   *
+   * ⚠ **Menos quando há o que mostrar.** O ajuste que esvazia o pote zera a
+   * lista no mesmo instante, e o "Desfazer" sumiria junto (D81).
+   */
+  const nadaAMostrar = fase.nome === "formulario" && !gravando && erro === null;
+
+  if (categorias.length === 0 && nadaAMostrar) return null;
 
   if (!aberto) {
     return (
@@ -258,17 +329,15 @@ export function AjusteEmVariosMeses({
         sugestões da revisão podem levar o ajuste em conta.
       </p>
 
-      {fase === "sucesso" || fase === "desfeito" ? (
+      {fase.nome !== "formulario" ? (
         <div className="mt-3">
           <p role="status" className="text-xs leading-relaxed text-text">
-            {fase === "desfeito"
-              ? "Desfeito. Os lançamentos voltaram ao que eram."
-              : acao === "tirar"
-                ? `${contar(quantosAplicados, "lançamento tirado", "lançamentos tirados")} do cálculo.`
-                : `${contar(quantosAplicados, "lançamento movido", "lançamentos movidos")} para ${destino?.nome}.`}
+            {fase.nome === "desfeito"
+              ? fraseDoDesfeito(fase.ano, fase.quantos)
+              : fraseDoFeito(fase.feito)}
           </p>
 
-          {fase === "sucesso" && acao === "tirar" && (
+          {fase.nome === "sucesso" && fase.feito.acao === "tirar" && (
             <p className="mt-1 text-2xs leading-relaxed text-dim">
               Eles ficam em &ldquo;Fora da conta&rdquo;, no painel de cada mês,
               e dá para trazer de volta um a um.
@@ -276,8 +345,12 @@ export function AjusteEmVariosMeses({
           )}
 
           <div className="mt-3 flex flex-wrap gap-2">
-            {fase === "sucesso" && (
-              <Button variant="secondary" loading={gravando} onClick={desfazer}>
+            {fase.nome === "sucesso" && (
+              <Button
+                variant="secondary"
+                loading={gravando}
+                onClick={() => desfazer(fase.instante, fase.feito.ano)}
+              >
                 Desfazer
               </Button>
             )}

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  fraseDoDesfeito,
+  fraseDoFeito,
+  lerCarimbo,
   lerPedido,
   lerSelecao,
   MAXIMO_DE_MESES,
@@ -211,5 +214,58 @@ describe("fraseDaPrevia", () => {
     const r = fraseDaPrevia({ ...dados, quantidade: 1, mesesAfetados: 1 });
 
     expect(r).toMatchObject({ lancamentos: "1 lançamento", meses: "1 mês" });
+  });
+});
+
+describe("lerCarimbo: qual ajuste o Desfazer quer desfazer (D81)", () => {
+  const CARIMBO = "2026-11-30T12:00:00.123Z";
+
+  it("aceita o texto que o servidor emite, com os milissegundos", () => {
+    const r = lerCarimbo(CARIMBO);
+
+    expect(r).toEqual({ ok: true, valor: new Date(CARIMBO) });
+  });
+
+  it.each([
+    undefined,
+    null,
+    1_764_504_000_000,
+    {},
+    "",
+    "ontem",
+    "2026-11-30",
+    "2026-11-30T12:00:00Z",
+    "2026-13-01T00:00:00.000Z",
+    ` ${CARIMBO}`,
+  ])("recusa %j", (entrada) => {
+    expect(lerCarimbo(entrada).ok).toBe(false);
+  });
+});
+
+describe("as frases de depois do ajuste levam o ano (T138)", () => {
+  it("movidos, com o destino", () => {
+    expect(
+      fraseDoFeito({
+        acao: "mover",
+        ano: "2026",
+        quantos: 12,
+        destinoNome: "Mercado",
+      }),
+    ).toBe("12 lançamentos de 2026 movidos para Mercado.");
+  });
+
+  it("tirados, no singular", () => {
+    expect(fraseDoFeito({ acao: "tirar", ano: "2026", quantos: 1 })).toBe(
+      "1 lançamento de 2026 tirado do cálculo.",
+    );
+  });
+
+  it("desfeito diz quantos voltaram", () => {
+    expect(fraseDoDesfeito("2026", 3)).toBe(
+      "Desfeito. 3 lançamentos de 2026 voltaram ao que eram.",
+    );
+    expect(fraseDoDesfeito("2026", 1)).toBe(
+      "Desfeito. 1 lançamento de 2026 voltou ao que era.",
+    );
   });
 });

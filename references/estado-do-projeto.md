@@ -155,7 +155,7 @@ continuam como estavam.
 | --- | --- |
 | Prévia | `preverAjuste` — só leitura, **a mesma soma do painel** (`valorDoAjuste`) |
 | Aplicar | `aplicarAjuste` — transação única; recusa se a contagem da prévia mudou |
-| Desfazer | `desfazerAjuste` — lê `ajuste_em_lote` (uma linha por usuário), sem estado vindo do cliente |
+| Desfazer | `desfazerAjuste` — lê `ajuste_em_lote` (uma linha por usuário); do cliente vem só o carimbo do ajuste mostrado, para recusar o que já foi substituído |
 | Terceiro tipo de `excluido` | `transactions.tirado_por_voce_em` — **migração 0013** |
 
 ⚠ **`excluido` tem três tipos**, e a tela os separa por `tipoDoExcluido`:

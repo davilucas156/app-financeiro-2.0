@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { garantirUsuario } from "@/features/autenticacao/garantir-usuario/garantirUsuario.service";
+import { lerCarimbo } from "./ajuste";
 import {
   desfazerAjuste,
   type ResultadoDoDesfazerAjuste,
@@ -10,16 +11,21 @@ import {
 /**
  * O "Desfazer" do "Ajustar vários meses" (spec 18, C5).
  *
- * ⚠ **Não recebe nada do cliente**: o ajuste que volta, e o estado de cada
- * lançamento, saem de `ajuste_em_lote` sob o `user_id` da sessão.
+ * ⚠ **Do cliente vem só o carimbo** do ajuste que a tela mostra (`lerCarimbo`).
+ * O estado de cada lançamento sai de `ajuste_em_lote` sob o `user_id` da sessão.
  */
-export async function desfazerOAjuste(): Promise<ResultadoDoDesfazerAjuste> {
+export async function desfazerOAjuste(
+  entrada: unknown,
+): Promise<ResultadoDoDesfazerAjuste> {
   const usuario = await garantirUsuario();
+
+  const carimbo = lerCarimbo(entrada);
+  if (!carimbo.ok) return carimbo;
 
   let resultado: ResultadoDoDesfazerAjuste;
 
   try {
-    resultado = await desfazerAjuste(usuario.id);
+    resultado = await desfazerAjuste(usuario.id, carimbo.valor);
   } catch (erro) {
     console.error("[painel] falha ao desfazer o ajuste", erro);
     return {

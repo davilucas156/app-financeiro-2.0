@@ -25,6 +25,16 @@ Arquivos pedidos: 5 ("mais 5") · Escopo executado: 5 arquivos × 4 checagens (2
 >
 > **Verificação:** `tsc`, `eslint`, `prettier --check` na pasta e `vitest run` (96 arquivos, 1.219 testes) passaram. Retirando a condição nova, 2 testes falham. O **serviço real**, empacotado com um banco de mentira fora do repositório: no caso de apagar movendo para Y, antes respondia sucesso e gravava categoria nula; depois recusa sem gravar nada; sem ninguém mexer, restaura igual nos dois. **Não testado:** banco de verdade, navegador e `next build`.
 
+> **✅ D81 decidida (opção (b), mostrando a quantidade, com o painel mantido aberto) e T138 aplicada em 2026-11-30** (onde as notas acima as dão como pendentes, vale esta). Com a (b), a T138 **não** usou `key={ano}`.
+>
+> - O "Aplicar" devolve o `instante`; o "Desfazer" o reenvia (`lerCarimbo`), e o serviço recusa se a sombra for de outro ajuste, **sem apagá-la**.
+> - O pai monta o painel sempre (`empty:hidden` no invólucro); o componente só some sem categoria quando não há sucesso, gravação ou erro a mostrar.
+> - Na troca de ano, o que não foi aplicado é limpo e o sucesso fica. As frases levam o ano e a quantidade, e usam uma cópia do que foi enviado (resolve a parte da T133 sobre o destino na mensagem). Com gravação em andamento, a limpeza espera; se falhar, o painel fica aberto com o erro.
+>
+> **Verificação:** `tsc`, `eslint`, `prettier --check` e `vitest run` (96 arquivos, 1.233 testes) passaram. O **serviço real** com banco de mentira: carimbo certo restaura; carimbo 1 ms diferente recusa sem gravar nem apagar a sombra. A **tela real** num `jsdom`, com actions falsas e a troca de ano e a revalidação simuladas por props: recusa no pote A com o B intacto, sucesso que sobrevive ao pote esvaziado e à troca de ano, formulário limpo, e troca de ano durante a gravação com sucesso e com falha. **Não testado:** navegador, banco de verdade, duas abas de verdade, o visual do `empty:hidden` e `next build`.
+>
+> **Continua pendente:** a **T37** (depois da recusa, o botão "Desfazer" continua ativo, e agora isso inclui o ajuste substituído). A D83 não foi feita.
+
 **Como escolhi os arquivos.** `TelaDoPainel.tsx` era o próximo da fila (rodada 62) e tem a correção da T132 sem commit. Os outros quatro tinham sido alterados depois da última revisão: os dois do ajuste em lote que gravam ou disparam gravação, o `TelaDoComparativo.tsx` (a rodada 62 deixou sem conferir se `?ano=` repete a T132) e o `poteNoPainel.ts`.
 
 **Resultado: nenhum Alto, e nenhum worker apontou vazamento de dado ou acesso entre contas.** Quatro Médios. O primeiro aparece **na virada para 2027**. A correção da T132 foi relida pelos quatro workers do `TelaDoPainel.tsx`: **nenhum achou defeito nela** (um rodou `tsc --noEmit`, que passou).
@@ -48,7 +58,7 @@ Arquivos pedidos: 5 ("mais 5") · Escopo executado: 5 arquivos × 4 checagens (2
 
 - **T136 — ✅ aplicada em 30/11.** `comparativo.ts` ou `TelaDoComparativo.tsx`, `SecaoDoComparativo.tsx` → distinguir "primeiro mês da conta" de "primeiro mês do ano" numa regra só, usada pela `Frase` e pelo `AvisoDeAnoCurto`, que também deve olhar `media.motivo`; teste com a virada de ano.
 - **T137 — ✅ aplicada em 30/11.** `desfazerAjuste.service.ts`, `itemDoAjuste.ts` → no "tirar", comparar também a categoria; extrair a guarda como função pura com teste (**junto com a T104 e a T63**); corrigir os dois comentários.
-- **T138** `TelaDoComparativo.tsx` → `key={ano}` na `SecaoDoComparativo`, **depois de decidir a D81**, por causa do "Desfazer".
+- **T138 — ✅ aplicada em 30/11, sem `key` (ver a nota no topo).** `TelaDoComparativo.tsx` → `key={ano}` na `SecaoDoComparativo`, **depois de decidir a D81**, por causa do "Desfazer".
 - **T139 — ✅ aplicada em 30/11.** `poteNoPainel.ts` e teste → legenda própria para meta zero, conforme a D131; corrigir o comentário `:81`.
 - **T140 — ✅ aplicada em 30/11.** `CartaoDoPote.tsx`, `TelaDoPainel.tsx`, `AjusteEmVariosMeses.tsx`, `TelaDoComparativo.tsx` → desenhar aberto só com `aberto && pote.lancamentos > 0` (cobre os dois casos; pôr o mês na `key` cobriria só um); veredito no docblock da ordem; rever a frase dos "próximos extratos"; um título só no comparativo.
 
