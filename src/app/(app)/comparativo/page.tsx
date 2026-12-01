@@ -12,6 +12,8 @@ import { compararMeses } from "@/features/painel/comparar-meses/comparativo";
 import { historicoDosMeses } from "@/features/painel/comparar-meses/historicoDosMeses.service";
 import type { PoteDoComparativo } from "@/features/painel/comparar-meses/poteDoComparativo";
 import { TelaDoComparativo } from "@/features/painel/comparar-meses/TelaDoComparativo";
+import { entradasDoAno } from "@/features/painel/entradas-do-ano/contaDasEntradas";
+import { entradasPorMes } from "@/features/painel/entradas-do-ano/entradasPorMes.service";
 import { dadosDoPainel } from "@/features/painel/painel-do-mes/painelDoMes.service";
 
 export const metadata: Metadata = {
@@ -37,9 +39,10 @@ export const metadata: Metadata = {
  * lista de meses da conta. Sem ela a tela teria nove barras sem saber de quem
  * são, e nenhuma aba.
  *
- * ⚠ **Continuam sendo duas consultas.** A spec 12 acrescentou o ano e os
- * cartões sem uma terceira: o recorte é um filtro de array, e o cartão nasce de
- * `comparativo.linhas`.
+ * ⚠ **O ano não pede consulta própria.** O recorte é um filtro de array, e o
+ * cartão nasce de `comparativo.linhas`. As entradas do ano (spec 19) são outra
+ * pergunta — renda, e não gasto — e têm a sua, `entradasPorMes`, que também
+ * traz a conta inteira e é recortada em memória.
  */
 export default async function ComparativoPage({
   searchParams,
@@ -51,9 +54,10 @@ export default async function ComparativoPage({
    */
   const anoPedido = typeof anoDaUrl === "string" ? anoDaUrl : undefined;
 
-  const [dados, historico] = await Promise.all([
+  const [dados, historico, entradasDaConta] = await Promise.all([
     dadosDoPainel(usuario.id),
     historicoDosMeses(usuario.id),
+    entradasPorMes(usuario.id),
   ]);
 
   const mesMaisRecente = dados?.mes ?? null;
@@ -76,10 +80,10 @@ export default async function ComparativoPage({
   const comparativo = compararMeses(mesesDesteAno, mesMaisRecente ?? "");
 
   /*
-   * ⚠ **A terceira consulta, e a única que depende do ano** (spec 18, C6): o
-   * "Ajustar vários meses" só oferece as categorias que têm lançamento nos meses
-   * mostrados. Sai depois das outras duas porque o `ano` só se conhece com o
-   * histórico em mãos — e é uma contagem agrupada, não uma soma por pote.
+   * ⚠ **A única consulta que depende do ano** (spec 18, C6): o "Ajustar vários
+   * meses" só oferece as categorias que têm lançamento nos meses mostrados. Sai
+   * depois das outras porque o `ano` só se conhece com o histórico em mãos — e é
+   * uma contagem agrupada, não uma soma por pote.
    */
   const contagens = await contagemPorCategoria(
     usuario.id,
@@ -113,6 +117,12 @@ export default async function ComparativoPage({
       meses={dados?.meses ?? []}
       anos={anos}
       ano={ano}
+      entradas={entradasDoAno(
+        mesesDesteAno.map((m) => m.mes),
+        entradasDaConta,
+        mesMaisRecente ?? "",
+      )}
+      slugDoPoteDeRenda={dados?.potes.find((p) => p.tipo === "renda")?.slug}
       potes={potesDeGasto.map((p): PoteDoComparativo => ({
         id: p.id,
         slug: p.slug,

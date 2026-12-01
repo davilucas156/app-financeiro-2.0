@@ -5,6 +5,8 @@ import { Voltar } from "@/components/ui/Voltar";
 import { AbasDoPainel } from "@/features/painel/navegar-entre-meses/AbasDoPainel";
 import { hrefDoComparativo } from "@/features/painel/navegar-entre-meses/hrefs";
 import { CaminhosDoPrimeiroExtrato } from "@/features/painel/painel-do-mes/CaminhosDoPrimeiroExtrato";
+import { EntradasDoAno } from "@/features/painel/entradas-do-ano/EntradasDoAno";
+import type { EntradasDoAno as Entradas } from "@/features/painel/entradas-do-ano/contaDasEntradas";
 import { leituraDaMedia, type LeituraDaMedia } from "./anoDoComparativo";
 import { CartoesDoAno } from "./CartoesDoAno";
 import { SecaoDoComparativo } from "./SecaoDoComparativo";
@@ -48,7 +50,8 @@ import type { PoteDoComparativo } from "./poteDoComparativo";
  *
  * ## A ordem: resumo antes de detalhe
  *
- * Cartões e depois barras. O cartão responde "quanto foi no ano"; a barra
+ * Entradas do ano (spec 19) e depois os gastos. Nos gastos, cartões e depois
+ * barras. O cartão responde "quanto foi no ano"; a barra
  * responde "como foi distribuído". Invertê-los faria a tela pedir que se
  * somasse doze barras de cabeça para chegar ao número que o cartão já dá.
  */
@@ -62,7 +65,12 @@ export function TelaDoComparativo({
   mesMaisRecente,
   categoriasParaAjustar,
   destinos,
+  entradas,
+  slugDoPoteDeRenda,
 }: {
+  /** A renda do ano mostrado, mês a mês (spec 19). */
+  entradas: Entradas;
+  slugDoPoteDeRenda: string | undefined;
   /** Por `id` de pote: as categorias com lançamento no ano (spec 18). */
   categoriasParaAjustar: Record<string, CategoriaParaAjustar[]>;
   /** Todas as categorias da conta — o destino de "mover". */
@@ -128,6 +136,15 @@ export function TelaDoComparativo({
       */}
       <SectionTitle>Comparativo {ano}</SectionTitle>
       <SeletorDeAno anos={anos} ano={ano} />
+
+      <EntradasDoAno
+        entradas={entradas}
+        ano={ano}
+        slugDoPoteDeRenda={slugDoPoteDeRenda}
+      />
+
+      {/* Sem este título, os cartões pareceriam parte das entradas. */}
+      <SectionTitle>Gastos no ano</SectionTitle>
 
       <AvisoDeAnoCurto leitura={leitura} ano={ano} />
 

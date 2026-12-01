@@ -120,6 +120,7 @@ src/features/                        # o que hoje existe; `ls` diz a verdade
 └── painel/
     ├── ajustar-varios-meses/
     ├── comparar-meses/
+    ├── entradas-do-ano/
     ├── fora-da-conta/
     ├── navegar-entre-meses/
     ├── painel-do-mes/
@@ -515,6 +516,12 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
   Caminho novo que grave em lançamento precisa ser conferido contra essa guarda.
   **É a única operação que
   reescreve o passado de propósito**, e não toca em `classification_rules`.
+- **Entradas do ano** — `src/features/painel/entradas-do-ano/` (spec 19). Na
+  `/comparativo`, **entrada é renda**: o pote do tipo `renda`, menos a categoria
+  `repasse-recebido` (`SLUG_DO_REPASSE_RECEBIDO`, com teste contra o
+  `POTES_PADRAO`). ⚠ Não é o "Entrou" do topo do painel, e em mês com repasse
+  também difere do cartão do pote de Renda. A conta pura é
+  `contaDasEntradas.ts`; a consulta, `entradasPorMes.service.ts`.
 - **Limites de envio** — `src/features/upload/limites.ts` — `EXTENSOES_ACEITAS`
   (`as const`), `ACCEPT_DO_INPUT` (o `accept` do input), `LIMITE_EM_TEXTO` e
   `recusar()`, que devolve a mensagem ou `null`. **Cliente e servidor usam a
