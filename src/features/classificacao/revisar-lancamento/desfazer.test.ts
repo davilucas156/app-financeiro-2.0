@@ -3,6 +3,7 @@ import {
   aindaComoADecisaoDeixou,
   avisoDoVoltar,
   restaurar,
+  rumoDoDesfazer,
   type PodeVoltar,
   type Sombra,
 } from "./desfazer";
@@ -182,5 +183,37 @@ describe("o aviso do Voltar (D6)", () => {
 
     expect(aviso).toContain("o outro que ela pegou segue classificado.");
     expect(aviso).not.toContain("os outros 1");
+  });
+});
+
+describe("rumoDoDesfazer: o que o Voltar faz com o lançamento travado (T104)", () => {
+  const sombra = { decididoEm: DECISAO, statusDepois: "importado" as const };
+  const igual = {
+    classificadoEm: DECISAO,
+    status: "importado" as const,
+    tiradoPorVoceEm: null,
+  };
+
+  it("restaura quando a decisão ainda é a última palavra", () => {
+    expect(rumoDoDesfazer(igual, sombra)).toBe("restaurar");
+  });
+
+  it("lançamento que sumiu não tem o que desfazer", () => {
+    expect(rumoDoDesfazer(undefined, sombra)).toBe("nada-para-desfazer");
+  });
+
+  it("lançamento mexido depois recusa, sem restaurar", () => {
+    expect(rumoDoDesfazer({ ...igual, classificadoEm: DEPOIS }, sombra)).toBe(
+      "mudou-depois",
+    );
+  });
+
+  it("sombra antiga, sem as duas colunas, segue como sempre foi", () => {
+    expect(
+      rumoDoDesfazer(
+        { ...igual, classificadoEm: DEPOIS },
+        { decididoEm: null, statusDepois: null },
+      ),
+    ).toBe("restaurar");
   });
 });

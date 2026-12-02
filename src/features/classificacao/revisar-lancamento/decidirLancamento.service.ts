@@ -319,9 +319,9 @@ export async function decidirNaTransacao(
   }
 
   await guardarODesfazer(tx, userId, antes, {
-    // O que o "Voltar" confere antes de restaurar. Os três tipos de decisão
-    // gravam `agora` em `classificado_em`.
-    decididoEm: agora,
+    // O que o "Voltar" confere antes de restaurar, lido do que **foi gravado**
+    // (T104): os três tipos de decisão gravam `agora` em `classificado_em`.
+    decididoEm: alteracao.classificadoEm,
     statusDepois: alteracao.status,
     regraCriada,
     irmaos,

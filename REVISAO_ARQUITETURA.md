@@ -50,6 +50,15 @@ Arquivos pedidos: 5 ("mais 5") · Escopo executado: 5 arquivos × 4 checagens (2
 >
 > **Continua pendente:** D83 (reorganizar o `AjusteEmVariosMeses`), T104 (locks), T123, T125, T126 (o resto), T127, T129 (`desfazerEnvio`), D128/T120, e tudo o que as rodadas 1 a 57 deixaram.
 
+> **✅ T104 e T129 aplicadas em 2026-12-01** (onde as notas acima e as rodadas 56 a 59 as dão como pendentes, vale esta). Commit `3f5d54d` levou a rodada anterior; estas duas estão sem commit até o próximo.
+>
+> - **T104:** o "Voltar" da revisão agora trava **o lançamento primeiro e a sombra depois**, a mesma ordem do `decidir` (antes era o inverso, e os dois podiam se travar). A primeira leitura da sombra não trava, só diz qual lançamento travar; relida já travada, se outra decisão a trocou, recusa **sem apagá-la** (`SUBSTITUIDA`). A decisão virou a função pura `rumoDoDesfazer` (com testes), e `decididoEm` sai do `alteracao.classificadoEm` que foi gravado. **A guarda do ajuste** já tinha entrado com a T137. **Não feito:** apagar `decision_undo` na migração (a opção que o item deixava em aberto; exige migração) e a ordem de locks do `aplicarAjuste` (T26).
+> - **T129:** a recusa "Esse envio não está mais aqui. A lista foi atualizada." agora revalida `/upload` (a de `removerOMes` já tinha entrado antes). A confirmação do "Desfazer" do envio virou o filho `ConfirmarDesfazerEnvio`, que só existe com a caixa aberta: o erro velho não volta ao reabrir. O foco vai para o "Cancelar" ao abrir e volta ao "Desfazer" ao fechar. "Veio… este some" no singular.
+>
+> **Verificação:** `tsc`, `eslint`, `prettier --check` e `vitest run` passaram. **Serviço real do "Voltar" com banco de mentira:** a ordem das travas saiu `lançamento > sombra`; sombra trocada entre as leituras recusa sem gravar nem apagar; sem sombra, lançamento sumido e lançamento mexido continuam como antes. **Tela real da linha do envio num `jsdom`:** foco no "Cancelar", erro da recusa, foco de volta no "Desfazer", erro velho ausente ao reabrir, confirmação some no sucesso. **Não testado:** deadlock de verdade (precisa de duas conexões ao Postgres), navegador, `next build`. O foco foi visto no `jsdom`, não com leitor de tela.
+>
+> **Continua pendente:** D83, T123, T125, T126 (o resto), T127, D128/T120, o resto da T124, T26, e tudo o que as rodadas 1 a 55 deixaram.
+
 **Como escolhi os arquivos.** `TelaDoPainel.tsx` era o próximo da fila (rodada 62) e tem a correção da T132 sem commit. Os outros quatro tinham sido alterados depois da última revisão: os dois do ajuste em lote que gravam ou disparam gravação, o `TelaDoComparativo.tsx` (a rodada 62 deixou sem conferir se `?ano=` repete a T132) e o `poteNoPainel.ts`.
 
 **Resultado: nenhum Alto, e nenhum worker apontou vazamento de dado ou acesso entre contas.** Quatro Médios. O primeiro aparece **na virada para 2027**. A correção da T132 foi relida pelos quatro workers do `TelaDoPainel.tsx`: **nenhum achou defeito nela** (um rodou `tsc --noEmit`, que passou).

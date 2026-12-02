@@ -520,6 +520,10 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
   `instante` que o "Aplicar" devolveu (`lerCarimbo`), e o servidor recusa,
   **sem apagar a sombra**, se ela for de outro ajuste. Só restaura se
   `oAjusteAindaVale()` (`desfazerAjuste.ts`) disser que ninguém mexeu depois.
+  O "Voltar" da revisão tem a decisão equivalente em `rumoDoDesfazer()`
+  (`revisar-lancamento/desfazer.ts`). ⚠ **Ordem de locks nos dois caminhos:
+  lançamento primeiro, sombra depois** (`decidirNaTransacao` e
+  `desfazerDecisao`); inverter um deles volta a dar deadlock.
   Caminho novo que grave em lançamento precisa ser conferido contra essa guarda.
   O `jsonb` da sombra passa por `lerItensDaSombra()` antes de virar `UPDATE`,
   e `restaurar()` mora com ele em `restaurarDoAjuste.ts` (puro, com teste). A

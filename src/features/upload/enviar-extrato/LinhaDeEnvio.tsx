@@ -1,15 +1,13 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { desfazerEnvio } from "@/features/upload/desfazer-envio/desfazerEnvio.action";
-import type { ResultadoDesfazer } from "@/features/upload/desfazer-envio/respostaDoDesfazer";
+import { ConfirmarDesfazerEnvio } from "@/features/upload/enviar-extrato/ConfirmarDesfazerEnvio";
 import type { EnvioExibido } from "@/features/upload/enviar-extrato/exibirEnvio";
 import {
   LinhasIgnoradas,
   rotuloDeIgnoradas,
 } from "@/features/upload/enviar-extrato/LinhasIgnoradas";
-import { erroDoActionState } from "@/lib/erroDoActionState";
 import { rotuloDeMes } from "@/lib/mes";
 import { contar } from "@/lib/plural";
 
@@ -25,18 +23,28 @@ import { contar } from "@/lib/plural";
  */
 export function LinhaDeEnvio({ envio }: { envio: EnvioExibido }) {
   const [pediuConfirmacao, setConfirmando] = useState(false);
-  const [resultado, agir, apagando] = useActionState<
-    ResultadoDesfazer | null,
-    FormData
-  >(desfazerEnvio, null);
+  const [apagado, setApagado] = useState(false);
 
   // Depois de apagar com sucesso a confirmação some, mesmo que a linha ainda
   // fique na tela por um instante até a lista ser revalidada.
-  const confirmando = pediuConfirmacao && !resultado?.ok;
+  const confirmando = pediuConfirmacao && !apagado;
+
+  /*
+   * Fechar a confirmação devolve o foco ao "Desfazer": o botão que estava sob o
+   * dedo some quando ela abre, e o foco ficaria perdido (T129). Só depois do
+   * "Cancelar", e não ao montar a linha.
+   */
+  const devolverOFoco = useRef(false);
+
+  useEffect(() => {
+    if (!confirmando && devolverOFoco.current) {
+      devolverOFoco.current = false;
+      document.getElementById(`desfazer-envio-${envio.id}`)?.focus();
+    }
+  }, [confirmando, envio.id]);
 
   const mes = rotuloDeMes(envio.mes);
   const quantos = contar(envio.lancamentos, "lançamento", "lançamentos");
-  const erro = erroDoActionState(resultado);
 
   return (
     <li className="rounded-card border border-border bg-card px-4 py-3.5">
@@ -62,6 +70,7 @@ export function LinhaDeEnvio({ envio }: { envio: EnvioExibido }) {
           <Button
             variant="secondary"
             className="shrink-0 px-3.5 text-xs"
+            id={`desfazer-envio-${envio.id}`}
             onClick={() => setConfirmando(true)}
             aria-label={`Desfazer a importação de ${mes}, ${quantos}`}
           >
@@ -88,58 +97,14 @@ export function LinhaDeEnvio({ envio }: { envio: EnvioExibido }) {
       )}
 
       {confirmando && (
-        <form action={agir}>
-          {/*
-            O id viaja no formulário, e não numa variável de closure, para o
-            servidor receber sempre o mesmo dado — venha o envio de onde vier.
-            Ele não autoriza nada sozinho: quem decide é o `user_id` da sessão.
-          */}
-          <input type="hidden" name="importId" value={envio.id} />
-
-          {/*
-            A confirmação diz **o que** vai sumir, com número, mês e arquivo.
-            Um "tem certeza?" genérico pede certeza sem dar a informação que
-            ela exige.
-          */}
-          <div
-            role="alert"
-            className="mt-3 rounded-card border border-red/20 bg-red/8 p-4"
-          >
-            <p className="text-xs font-bold text-red">
-              Apagar {quantos} de {mes}?
-            </p>
-            <p className="mt-1.5 text-xs leading-relaxed text-dim">
-              Vieram de {envio.nomeArquivo}, enviado em {envio.enviadoEm}. Só
-              estes somem — o que veio de outros arquivos fica. Dá para enviar o
-              mesmo arquivo de novo depois.
-            </p>
-
-            <div className="mt-4 flex gap-2">
-              <Button
-                variant="secondary"
-                className="text-xs"
-                disabled={apagando}
-                onClick={() => setConfirmando(false)}
-              >
-                Cancelar
-              </Button>
-
-              {/* `loading` desabilita: o duplo toque não dispara duas vezes.
-                  Se ainda assim disparar, a segunda deleção não acha nada. */}
-              <Button
-                type="submit"
-                loading={apagando}
-                className="bg-red text-bg enabled:hover:bg-red/80 text-xs"
-              >
-                {apagando ? "Apagando…" : "Apagar"}
-              </Button>
-            </div>
-
-            {erro && (
-              <p className="mt-3 text-xs leading-relaxed text-red">{erro}</p>
-            )}
-          </div>
-        </form>
+        <ConfirmarDesfazerEnvio
+          envio={envio}
+          aoCancelar={() => {
+            devolverOFoco.current = true;
+            setConfirmando(false);
+          }}
+          aoApagar={() => setApagado(true)}
+        />
       )}
     </li>
   );

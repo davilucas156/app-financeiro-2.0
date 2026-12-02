@@ -46,6 +46,30 @@ export function aindaComoADecisaoDeixou(
     : atual.tiradoPorVoceEm === null;
 }
 
+export type RumoDoDesfazer =
+  "restaurar" | "nada-para-desfazer" | "mudou-depois";
+
+/**
+ * O que o "Voltar" faz com o lançamento que leu, já travado (T104).
+ *
+ * É a decisão inteira, sem banco: o serviço só executa o que ela devolve.
+ * `undefined` é o lançamento que sumiu (o envio foi removido, por exemplo).
+ */
+export function rumoDoDesfazer(
+  atual:
+    | {
+        classificadoEm: Date | null;
+        status: StatusDoLancamento;
+        tiradoPorVoceEm: Date | null;
+      }
+    | undefined,
+  sombra: Pick<Sombra, "decididoEm" | "statusDepois">,
+): RumoDoDesfazer {
+  if (!atual) return "nada-para-desfazer";
+
+  return aindaComoADecisaoDeixou(atual, sombra) ? "restaurar" : "mudou-depois";
+}
+
 const CATEGORIA_APAGADA =
   "a categoria deste lançamento foi apagada antes de você voltar";
 

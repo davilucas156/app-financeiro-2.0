@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { garantirUsuario } from "@/features/autenticacao/garantir-usuario/garantirUsuario.service";
 import { desfazerImportacao } from "@/features/upload/desfazer-envio/desfazerEnvio.service";
-import type { ResultadoDesfazer } from "@/features/upload/desfazer-envio/respostaDoDesfazer";
+import {
+  NAO_ENCONTRADO,
+  type ResultadoDesfazer,
+} from "@/features/upload/desfazer-envio/respostaDoDesfazer";
 
 /**
  * O que o botão "Apagar" da confirmação chama (tarefa D5).
@@ -30,6 +33,15 @@ export async function desfazerEnvio(
       revalidatePath("/dashboard");
       revalidatePath("/revisao");
       revalidatePath("/comparativo");
+    }
+
+    /*
+     * A resposta diz "a lista foi atualizada", e só dizia com sucesso. Envio
+     * apagado noutra aba e a linha velha ainda na tela: a recusa também
+     * revalida a lista (T129).
+     */
+    if (!resultado.ok && resultado.erro === NAO_ENCONTRADO) {
+      revalidatePath("/upload");
     }
 
     return resultado;
