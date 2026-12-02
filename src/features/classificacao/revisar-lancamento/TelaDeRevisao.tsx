@@ -40,6 +40,10 @@ import type { FonteDeSugestao } from "@/features/classificacao/motor/sugestoes";
  * Tratar os dois iguais perderia o trabalho que o motor já fez, e faria você
  * escolher categoria de novo para algo que já tem uma.
  */
+/** O caminho que só a `/revisao` oferece para quem não acha a categoria. */
+const SEM_RESULTADO_NA_REVISAO =
+  "Nada com esse nome. Limpe a busca para ver os potes — ou marque como fora do cálculo, ali em cima.";
+
 export function TelaDeRevisao({
   pendentes,
   categorias,
@@ -257,6 +261,8 @@ function Revisando({
           <ListaDeCategorias
             categorias={categorias}
             direcao={atual.direcao}
+            atualId={atual.categoriaId}
+            semResultado={SEM_RESULTADO_NA_REVISAO}
             aoEscolher={(categoria) => setEscolhida({ categoria })}
             rodape={
               <NovaCategoriaNaRevisao potes={potes} lancamentoId={atual.id} />
@@ -275,6 +281,8 @@ function Revisando({
           <ListaDeCategorias
             categorias={categorias}
             direcao={atual.direcao}
+            atualId={null}
+            semResultado={SEM_RESULTADO_NA_REVISAO}
             aoEscolher={(categoria) => setEscolhida({ categoria })}
             rodape={
               <NovaCategoriaNaRevisao potes={potes} lancamentoId={atual.id} />

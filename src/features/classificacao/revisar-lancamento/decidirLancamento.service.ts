@@ -82,6 +82,15 @@ export type ResultadoDaDecisao =
 const NAO_ENCONTRADO =
   "Esse lançamento não está mais esperando decisão. Recarregue a tela.";
 
+/**
+ * "Trocar" para a categoria que o lançamento já tem. A tela não deixa tocar
+ * nela, mas um segundo toque que chega depois do primeiro (ou uma aba velha)
+ * chegaria aqui, e gravar apagaria a procedência da classificação e a sombra
+ * do "Voltar" (T133).
+ */
+const JA_ESTA_NESSA_CATEGORIA =
+  "Esse lançamento já está nessa categoria. Nada foi alterado.";
+
 const MOTIVO_EXCLUIDO = "você marcou como fora do cálculo";
 
 /**
@@ -248,6 +257,13 @@ export async function decidirNaTransacao(
    *   `status`/`motivo` de um lançamento sem pendência nenhuma.
    */
   if (antes.status === "excluido") return { ok: false, erro: NAO_ENCONTRADO };
+
+  if (
+    decisao.tipo === "categoria" &&
+    antes.categoriaId === decisao.categoriaId
+  ) {
+    return { ok: false, erro: JA_ESTA_NESSA_CATEGORIA };
+  }
 
   // Sem categoria não há o que confirmar: a categoria foi apagada em outra aba,
   // e "está certo" gravaria `importado` sem categoria e apagaria o motivo.

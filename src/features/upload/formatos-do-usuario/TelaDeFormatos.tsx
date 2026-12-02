@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/Card";
 import { EstadoVazio } from "@/components/ui/EstadoVazio";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { Voltar } from "@/components/ui/Voltar";
-import { rotuloDeOrigem } from "@/features/upload/enviar-extrato/exibirEnvio";
+import { rotuloDeOrigem } from "@/lib/origem";
 import { bancosDeCodigo } from "@/features/upload/ler-arquivo/bancosDeCodigo";
 import { EsquecerFormato } from "./EsquecerFormato";
 import type { FormatoNaTela } from "./formatosDoUsuario.service";

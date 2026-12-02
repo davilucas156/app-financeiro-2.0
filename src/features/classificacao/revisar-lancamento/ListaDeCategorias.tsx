@@ -32,6 +32,8 @@ export function ListaDeCategorias({
   direcao,
   aoEscolher,
   atualId,
+  desabilitada = false,
+  semResultado = "Nada com esse nome. Limpe a busca para ver os potes.",
   titulo = "Escolher categoria",
   rodape,
 }: {
@@ -39,7 +41,8 @@ export function ListaDeCategorias({
   direcao: Direcao;
   aoEscolher: (c: CategoriaEscolhivel) => void;
   /**
-   * A categoria que o lançamento **já tem** (D4 da spec 04).
+   * A categoria que o lançamento **já tem** (D4 da spec 04), ou `null` quando
+   * ele não tem nenhuma.
    *
    * ⚠ Ela aparece marcada e **não é tocável**. Sem isto, abrir a lista para
    * conferir onde o lançamento está e tocar no que já está marcado gravaria
@@ -47,9 +50,24 @@ export function ListaDeCategorias({
    * apagada e a sombra do desfazer seria sobrescrita — sem nada mudar de
    * lugar na tela.
    *
-   * Opcional: na revisão o lançamento não tem categoria escolhida ainda.
+   * ⚠ **Obrigatória, de propósito (T133).** Quando era opcional, a `/revisao`
+   * esqueceu de passá-la no ramo "Ou troque a categoria", onde o lançamento
+   * **já tem** categoria (a da regra). Agora quem chama diz `null` com todas as
+   * letras, e o `tsc` cobra cada chamador.
    */
-  atualId?: string;
+  atualId: string | null;
+  /**
+   * Trava todos os botões enquanto algo grava. Dois toques seguidos
+   * disparariam duas decisões, e a segunda apagaria da sombra do "Voltar" o
+   * estado original (T133).
+   */
+  desabilitada?: boolean;
+  /**
+   * O texto de "nada encontrado". É por prop porque cada tela tem um caminho
+   * diferente para sair dali: a `/revisao` tem "fora do cálculo"; o painel e o
+   * ajuste em lote, não.
+   */
+  semResultado?: string;
   titulo?: string;
   /**
    * O que vem **depois** de todas as categorias (C2 da spec 05).
@@ -95,10 +113,7 @@ export function ListaDeCategorias({
 
       {encontradas ? (
         encontradas.length === 0 ? (
-          <p className="mt-4 text-xs text-dim">
-            Nada com esse nome. Limpe a busca para ver os potes — ou marque como
-            fora do cálculo, ali em cima.
-          </p>
+          <p className="mt-4 text-xs text-dim">{semResultado}</p>
         ) : (
           <ul className="mt-3 space-y-2">
             {encontradas.map((c) => (
@@ -107,6 +122,7 @@ export function ListaDeCategorias({
                   categoria={c}
                   aoEscolher={aoEscolher}
                   atual={c.id === atualId}
+                  desabilitada={desabilitada}
                   mostrarPote
                 />
               </li>
@@ -135,6 +151,7 @@ export function ListaDeCategorias({
                       categoria={c}
                       aoEscolher={aoEscolher}
                       atual={c.id === atualId}
+                      desabilitada={desabilitada}
                     />
                   </li>
                 ))}
@@ -156,18 +173,20 @@ function BotaoDeCategoria({
   categoria,
   aoEscolher,
   atual = false,
+  desabilitada = false,
   mostrarPote = false,
 }: {
   categoria: CategoriaEscolhivel;
   aoEscolher: (c: CategoriaEscolhivel) => void;
   atual?: boolean;
+  desabilitada?: boolean;
   mostrarPote?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={() => aoEscolher(categoria)}
-      disabled={atual}
+      disabled={atual || desabilitada}
       aria-current={atual || undefined}
       className="flex min-h-11 w-full items-center gap-3 rounded-pote border border-border bg-card px-4 py-2.5 text-left transition-colors enabled:hover:border-border2 enabled:hover:bg-card2 disabled:cursor-default disabled:border-border2 disabled:bg-card2"
     >

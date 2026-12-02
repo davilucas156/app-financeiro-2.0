@@ -51,6 +51,11 @@ import {
  * categoria do pote. Nos dois casos a mensagem fica, porque o "Desfazer" só
  * existe aqui. O que ainda não foi aplicado é limpo na troca de ano (T138).
  *
+ * ## Recusa definitiva tira o botão (T37)
+ *
+ * Quando o servidor diz `semVolta`, o "Desfazer" some e fica a explicação:
+ * apertar de novo só repetiria a recusa. Falha passageira mantém o botão.
+ *
  * ⚠ **A palavra "regra" não aparece na tela, de propósito** (Descoberta 2 da
  * spec): quem lê "regra" espera que o próximo extrato mude, e não muda. Isto
  * corrige o que **já está gravado**.
@@ -63,7 +68,9 @@ import {
 type Fase =
   | { nome: "formulario" }
   | { nome: "sucesso"; instante: string; feito: Feito }
-  | { nome: "desfeito"; ano: string; quantos: number };
+  | { nome: "desfeito"; ano: string; quantos: number }
+  /** O servidor recusou de vez (T37): sem "Desfazer", só a explicação. */
+  | { nome: "recusado"; erro: string };
 
 const NO_FORMULARIO: Fase = { nome: "formulario" };
 
@@ -101,6 +108,8 @@ export function AjusteEmVariosMeses({
   const [escolhendoDestino, setEscolhendoDestino] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [gravando, iniciar] = useTransition();
+  /** Sobe quando o servidor recusa: a prévia mostrada ficou velha (T27). */
+  const [rodadaDaPrevia, setRodadaDaPrevia] = useState(0);
 
   /*
    * A prévia guarda **para qual escolha** ela foi calculada. "Carregando" é a
@@ -115,7 +124,7 @@ export function AjusteEmVariosMeses({
   const mesesMarcados = meses.filter((m) => marcados.has(m));
   const chave =
     categoriaId !== null && mesesMarcados.length > 0
-      ? `${categoriaId}|${mesesMarcados.join(",")}`
+      ? `${categoriaId}|${mesesMarcados.join(",")}|${rodadaDaPrevia}`
       : null;
 
   useEffect(() => {
@@ -142,7 +151,7 @@ export function AjusteEmVariosMeses({
       cancelado = true;
       clearTimeout(espera);
     };
-    // `mesesMarcados` e `categoriaId` estão dentro de `chave`.
+    // `mesesMarcados`, `categoriaId` e `rodadaDaPrevia` estão dentro de `chave`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chave]);
 
@@ -165,6 +174,12 @@ export function AjusteEmVariosMeses({
       destinoId: destino?.id ?? null,
       quantidade,
     });
+
+  /** Toda mudança na escolha apaga o erro da tentativa anterior (T27). */
+  const mudar = (alteracao: () => void) => {
+    setErro(null);
+    alteracao();
+  };
 
   const limpar = () => {
     setFase(NO_FORMULARIO);
@@ -233,6 +248,8 @@ export function AjusteEmVariosMeses({
 
         if (!r.ok) {
           setErro(r.erro);
+          // A prévia pode ser a causa ("mudaram desde a prévia"): refaz.
+          setRodadaDaPrevia((n) => n + 1);
           return;
         }
 
@@ -263,7 +280,8 @@ export function AjusteEmVariosMeses({
         const r = await desfazerOAjuste(instante);
 
         if (!r.ok) {
-          setErro(r.erro);
+          if (r.semVolta) setFase({ nome: "recusado", erro: r.erro });
+          else setErro(r.erro);
           return;
         }
 
@@ -274,12 +292,14 @@ export function AjusteEmVariosMeses({
     });
 
   const alternarMes = (mes: string) =>
-    setMarcados((atual) => {
-      const novo = new Set(atual);
-      if (novo.has(mes)) novo.delete(mes);
-      else novo.add(mes);
-      return novo;
-    });
+    mudar(() =>
+      setMarcados((atual) => {
+        const novo = new Set(atual);
+        if (novo.has(mes)) novo.delete(mes);
+        else novo.add(mes);
+        return novo;
+      }),
+    );
 
   /*
    * Pote sem nenhuma categoria com lançamento no ano: nada a ajustar, e um botão
@@ -331,11 +351,17 @@ export function AjusteEmVariosMeses({
 
       {fase.nome !== "formulario" ? (
         <div className="mt-3">
-          <p role="status" className="text-xs leading-relaxed text-text">
-            {fase.nome === "desfeito"
-              ? fraseDoDesfeito(fase.ano, fase.quantos)
-              : fraseDoFeito(fase.feito)}
-          </p>
+          {fase.nome === "recusado" ? (
+            <p role="alert" className="text-xs leading-relaxed text-red">
+              {fase.erro}
+            </p>
+          ) : (
+            <p role="status" className="text-xs leading-relaxed text-text">
+              {fase.nome === "desfeito"
+                ? fraseDoDesfeito(fase.ano, fase.quantos)
+                : fraseDoFeito(fase.feito)}
+            </p>
+          )}
 
           {fase.nome === "sucesso" && fase.feito.acao === "tirar" && (
             <p className="mt-1 text-2xs leading-relaxed text-dim">
@@ -373,7 +399,17 @@ export function AjusteEmVariosMeses({
                 key={c.id}
                 nome={`categoria-${idDoPainel}`}
                 marcada={categoriaId === c.id}
-                aoEscolher={() => setCategoriaId(c.id)}
+                aoEscolher={() =>
+                  mudar(() => {
+                    setCategoriaId(c.id);
+
+                    // Mover uma categoria para ela mesma não é ajuste.
+                    if (destino?.id === c.id) {
+                      setDestino(null);
+                      setEscolhendoDestino(acao === "mover");
+                    }
+                  })
+                }
                 desabilitada={gravando}
               >
                 <span>
@@ -391,7 +427,7 @@ export function AjusteEmVariosMeses({
               <button
                 type="button"
                 disabled={gravando}
-                onClick={() => setMarcados(new Set(meses))}
+                onClick={() => mudar(() => setMarcados(new Set(meses)))}
                 className="min-h-11 rounded-card border border-border2 px-3 text-3xs font-bold text-text transition-colors enabled:hover:bg-card2 disabled:opacity-40"
               >
                 Marcar todos
@@ -399,7 +435,7 @@ export function AjusteEmVariosMeses({
               <button
                 type="button"
                 disabled={gravando || marcados.size === 0}
-                onClick={() => setMarcados(new Set())}
+                onClick={() => mudar(() => setMarcados(new Set()))}
                 className="min-h-11 rounded-card border border-border2 px-3 text-3xs font-bold text-text transition-colors enabled:hover:bg-card2 disabled:opacity-40"
               >
                 Limpar
@@ -409,8 +445,9 @@ export function AjusteEmVariosMeses({
                 value=""
                 disabled={gravando}
                 onChange={(e) => {
-                  if (e.target.value) {
-                    setMarcados(new Set(mesesAte(meses, e.target.value)));
+                  const ate = e.target.value;
+                  if (ate) {
+                    mudar(() => setMarcados(new Set(mesesAte(meses, ate))));
                   }
                 }}
                 className="min-h-11 rounded-card border border-border2 bg-card px-3 text-3xs font-bold text-text disabled:opacity-40"
@@ -447,10 +484,12 @@ export function AjusteEmVariosMeses({
             <Opcao
               nome={`acao-${idDoPainel}`}
               marcada={acao === "mover"}
-              aoEscolher={() => {
-                setAcao("mover");
-                setEscolhendoDestino(destino === null);
-              }}
+              aoEscolher={() =>
+                mudar(() => {
+                  setAcao("mover");
+                  setEscolhendoDestino(destino === null);
+                })
+              }
               desabilitada={gravando}
             >
               Mover para outra categoria
@@ -458,7 +497,7 @@ export function AjusteEmVariosMeses({
             <Opcao
               nome={`acao-${idDoPainel}`}
               marcada={acao === "tirar"}
-              aoEscolher={() => setAcao("tirar")}
+              aoEscolher={() => mudar(() => setAcao("tirar"))}
               desabilitada={gravando}
             >
               Tirar do cálculo
@@ -477,11 +516,14 @@ export function AjusteEmVariosMeses({
                   <ListaDeCategorias
                     categorias={destinos}
                     direcao="saida"
-                    atualId={categoriaId ?? undefined}
-                    aoEscolher={(c) => {
-                      setDestino(c);
-                      setEscolhendoDestino(false);
-                    }}
+                    atualId={categoriaId}
+                    desabilitada={gravando}
+                    aoEscolher={(c) =>
+                      mudar(() => {
+                        setDestino(c);
+                        setEscolhendoDestino(false);
+                      })
+                    }
                     titulo="Mover para"
                   />
                 ) : (

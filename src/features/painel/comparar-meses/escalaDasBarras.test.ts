@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LinhaDoComparativo, ValorNoMes } from "./comparativo";
-import {
-  anosDaSerie,
-  larguraEmPct,
-  maiorValorDaTela,
-  ultimoMesDaLinha,
-} from "./escalaDasBarras";
+import { anosDaSerie, larguraEmPct, maiorValorDaTela } from "./escalaDasBarras";
 
 function valor(mes: string, totalCentavos: number): ValorNoMes {
   return { mes, totalCentavos, confiavel: true };
@@ -87,17 +82,5 @@ describe("anosDaSerie", () => {
     ];
 
     expect(anosDaSerie(linhas)).toBe(2);
-  });
-});
-
-describe("ultimoMesDaLinha", () => {
-  it("devolve o mês mais novo da série", () => {
-    expect(
-      ultimoMesDaLinha(linha([valor("2025-12", 1), valor("2026-01", 2)])),
-    ).toBe("2026-01");
-  });
-
-  it("devolve undefined quando a série está vazia", () => {
-    expect(ultimoMesDaLinha(linha([]))).toBeUndefined();
   });
 });

@@ -52,6 +52,12 @@ export function RemoverOMes({ mes }: { mes: string }) {
    */
   const [resumo, setResumo] = useState<OQueSaiDoMes | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  /*
+   * O `useActionState` não tem "zerar". Guardar **qual** resultado já foi
+   * descartado impede que um erro velho reapareça ao reabrir a confirmação
+   * (T135): uma tentativa nova devolve outro objeto e volta a ser mostrada.
+   */
+  const [descartado, setDescartado] = useState<ResultadoDaRemocao | null>(null);
   const [pedindo, comecarAPedir] = useTransition();
 
   /*
@@ -92,10 +98,12 @@ export function RemoverOMes({ mes }: { mes: string }) {
   function desistir() {
     setResumo(null);
     setErro(null);
+    setDescartado(resultado);
   }
 
   const rotulo = rotuloDeMes(mes);
-  const erroDaRemocao = erroDoActionState(resultado);
+  const erroDaRemocao =
+    resultado === descartado ? null : erroDoActionState(resultado);
 
   return (
     <section
@@ -143,6 +151,20 @@ export function RemoverOMes({ mes }: { mes: string }) {
           */}
           <input type="hidden" name="mes" value={mes} />
 
+          {/*
+            ⚠ **Os envios que esta lista mostra viajam junto** (D129): o servidor
+            só apaga se forem exatamente estes, e recusa se chegou ou saiu algum
+            depois de a confirmação abrir.
+          */}
+          {resumo.envios.map((envio) => (
+            <input
+              key={envio.importId}
+              type="hidden"
+              name="importId"
+              value={envio.importId}
+            />
+          ))}
+
           <div
             role="alert"
             className="mt-3 rounded-card border border-red/20 bg-red/8 p-4"
@@ -175,7 +197,9 @@ export function RemoverOMes({ mes }: { mes: string }) {
             {resumo.transbordo.length > 0 && (
               <div className="mt-3 border-t border-red/20 pt-3">
                 <p className="text-xs font-bold text-gold">
-                  Um destes arquivos também tem lançamentos em outro mês:
+                  {resumo.transbordo.length === 1
+                    ? "Um destes arquivos também tem lançamentos em outro mês:"
+                    : "Algum destes arquivos também tem lançamentos em outros meses:"}
                 </p>
                 <ul className="mt-1.5 space-y-0.5">
                   {resumo.transbordo.map((atingido) => (

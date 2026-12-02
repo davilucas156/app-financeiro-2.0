@@ -101,7 +101,12 @@ export function TelaDoComparativo({
     );
   }
 
-  const leitura = leituraDaMedia(comparativo.media, anos, ano);
+  const leitura = leituraDaMedia(
+    comparativo.media,
+    anos,
+    ano,
+    comparativo.referenciaNoRecorte,
+  );
 
   return (
     <>

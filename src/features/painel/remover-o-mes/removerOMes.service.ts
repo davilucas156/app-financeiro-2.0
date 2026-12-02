@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { imports, transactions } from "@/db/schema";
 import { getDb } from "@/lib/db";
 import { formatoDeMesValido } from "@/lib/mes";
+import { osMesmosEnvios } from "./oQueSaiDoMes";
 
 /**
  * Apagar os envios que formaram um mês (tarefa C1).
@@ -27,6 +28,14 @@ import { formatoDeMesValido } from "@/lib/mes";
  * exatamente os envios a apagar em seguida — não uma segunda opinião sobre
  * quais eram.
  *
+ * ## ⚠ Só apaga o que a tela listou (D129)
+ *
+ * A pergunta dentro do `delete` garante que o mês sai inteiro, mas não que sai
+ * **o que a pessoa leu**: um envio que chegou depois de a confirmação abrir
+ * também sairia. Por isso a tela devolve os `importId` que listou, e o servidor
+ * compara com o `returning`: se diferirem, a transação inteira volta atrás e
+ * nada é apagado. Mantém a atomicidade e fecha o "apagou o que eu não vi".
+ *
  * ## Por que não há conferência de dono, ao contrário do arquivo ao lado
  *
  * O `desfazerImportacao` pergunta o dono antes de apagar, e precisa: ele recebe
@@ -50,15 +59,44 @@ export type ResultadoDaRemocao =
 export const NAO_ENCONTRADO =
   "Esse mês não está mais aqui. A tela foi atualizada.";
 
+export const MUDOU_DESDE_A_TELA =
+  "Os arquivos deste mês mudaram desde que a confirmação abriu, então nada foi apagado. Cancele e abra a confirmação de novo para ver a lista atual.";
+
+/**
+ * Lançada de dentro da transação para o Drizzle desfazê-la; quem chama a
+ * transforma de volta em resultado. Mesmo recurso do `criarEClassificar`.
+ */
+class Desistencia extends Error {
+  constructor(readonly resultado: ResultadoDaRemocao) {
+    super("desistencia");
+  }
+}
+
 export async function removerOMes(
   userId: string,
   mes: string,
+  /** Os `importId` que a confirmação mostrou. */
+  listados: string[],
 ): Promise<ResultadoDaRemocao> {
   // Recusa antes de tocar no banco: o que nunca existiria não vira consulta.
   if (!formatoDeMesValido(mes)) return { ok: false, erro: NAO_ENCONTRADO };
 
   const db = getDb();
 
+  try {
+    return await apagar(db, userId, mes, listados);
+  } catch (erro) {
+    if (erro instanceof Desistencia) return erro.resultado;
+    throw erro;
+  }
+}
+
+function apagar(
+  db: ReturnType<typeof getDb>,
+  userId: string,
+  mes: string,
+  listados: string[],
+): Promise<ResultadoDaRemocao> {
   return db.transaction(async (tx) => {
     const doMes = tx
       .select({ importId: transactions.importId })
@@ -88,20 +126,30 @@ export async function removerOMes(
       .returning({ importId: transactions.importId });
 
     /*
-     * ⚠ **Zero não é erro, é mês que já saiu** — ou palpite de URL. Quem
-     * transforma isso em recusa é a action; aqui seria mentira chamar de falha.
-     * A saída antecipada existe porque `inArray` com lista vazia não é um
-     * `delete` que se queira mandar.
+     * ⚠ **Zero é mês que já saiu** — ou palpite de URL — e é recusa, para a tela
+     * nunca redirecionar como se tivesse apagado. A saída antecipada existe
+     * porque `inArray` com lista vazia não é um `delete` que se queira mandar.
      */
-    if (apagados.length === 0) return { ok: true, envios: 0, lancamentos: 0 };
+    if (apagados.length === 0) {
+      return { ok: false as const, erro: NAO_ENCONTRADO };
+    }
 
     const ids = [...new Set(apagados.map((linha) => linha.importId))];
+
+    // D129: o que saiu tem de ser o que a pessoa leu. Se não for, volta tudo.
+    if (!osMesmosEnvios(listados, ids)) {
+      throw new Desistencia({ ok: false, erro: MUDOU_DESDE_A_TELA });
+    }
 
     const envios = await tx
       .delete(imports)
       .where(and(eq(imports.userId, userId), inArray(imports.id, ids)))
       .returning({ id: imports.id });
 
-    return { ok: true, envios: envios.length, lancamentos: apagados.length };
+    return {
+      ok: true as const,
+      envios: envios.length,
+      lancamentos: apagados.length,
+    };
   });
 }

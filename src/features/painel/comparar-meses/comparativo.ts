@@ -62,10 +62,19 @@ export type ValorNoMes = {
 
 export type LinhaDoComparativo = {
   poteId: string;
-  esteMesCentavos: number;
+  /**
+   * ⚠ **`null` quando "este mês" não existe ou não merece ser comparado**
+   * (D126, T116): o mês de referência está fora do recorte (ano passado) ou
+   * está pouco classificado. Antes saía `0`, e um mês que não está na tela
+   * virava "você gastou zero".
+   */
+  esteMesCentavos: number | null;
   /** `null` enquanto não houver mês anterior que sirva de régua. */
   mediaCentavos: number | null;
-  /** Este mês menos a média. Negativo quando gastou menos. */
+  /**
+   * Este mês menos a média. Negativo quando gastou menos. `null` sem média ou
+   * sem `esteMesCentavos`.
+   */
   diferencaCentavos: number | null;
   /** Do mais antigo ao mais novo, incluindo o mês atual. */
   serie: ValorNoMes[];
@@ -103,6 +112,11 @@ export type Comparativo = {
   /** Um por pote. Sempre presente, mesmo com um mês só. */
   linhas: LinhaDoComparativo[];
   media: MediaDoComparativo;
+  /**
+   * O mês de referência está entre os meses recebidos? `false` num ano que já
+   * passou: as barras e a média existem, mas "este mês" e a diferença não.
+   */
+  referenciaNoRecorte: boolean;
 };
 
 export function compararMeses(
@@ -127,6 +141,7 @@ export function compararMeses(
   return {
     linhas: linhas(ate, atual, confiaveis),
     media: mediaDoComparativo(historico, mesAtual),
+    referenciaNoRecorte: atual !== undefined,
   };
 }
 
@@ -218,8 +233,16 @@ function linhas(
     }
   }
 
+  /*
+   * ⚠ **Só compara quem pode servir de comparação** (D126, T116): o mês atual
+   * ausente do recorte, ou pouco classificado, daria "gastou zero" ou "você
+   * melhorou" sobre trabalho que faltou fazer — a mesma razão pela qual esse
+   * mês sai da média.
+   */
+  const atualComparavel = atual !== undefined && confiavel(atual);
+
   return ordem.map((poteId) => {
-    const esteMesCentavos = totalDoPote(atual, poteId);
+    const esteMesCentavos = atualComparavel ? totalDoPote(atual, poteId) : null;
 
     const mediaCentavos =
       confiaveis.length === 0
@@ -235,7 +258,9 @@ function linhas(
       esteMesCentavos,
       mediaCentavos,
       diferencaCentavos:
-        mediaCentavos === null ? null : esteMesCentavos - mediaCentavos,
+        mediaCentavos === null || esteMesCentavos === null
+          ? null
+          : esteMesCentavos - mediaCentavos,
       serie: ate.map((m) => ({
         mes: m.mes,
         totalCentavos: totalDoPote(m, poteId),

@@ -1,4 +1,5 @@
 import type { LinhaIgnorada } from "@/features/upload/ler-arquivo/lancamentos";
+import { rotuloDeOrigem, type OrigemDoExtrato } from "@/lib/origem";
 
 /**
  * Linha da tabela `imports` → o que aparece na lista "Já importados" (D4).
@@ -28,29 +29,12 @@ export type EnvioExibido = {
 export type LinhaDeImportacao = {
   id: string;
   mesReferencia: string;
-  origem: "csv_conta" | "csv_cartao";
+  origem: OrigemDoExtrato;
   nomeArquivo: string;
   lancamentosImportados: number;
   ignoradas: LinhaIgnorada[];
   criadoEm: Date;
 };
-
-const ROTULO_DE_ORIGEM: Record<LinhaDeImportacao["origem"], string> = {
-  csv_conta: "conta",
-  csv_cartao: "cartão",
-};
-
-/**
- * Exportada porque a confirmação de "remover o mês" (spec 14) também nomeia
- * envios.
- *
- * ⚠ Escrever "conta"/"cartão" de novo lá seria a **segunda tradução da mesma
- * coluna**: no dia em que uma delas mudasse, duas telas passariam a chamar a
- * mesma coisa por nomes diferentes, sem nenhuma das duas estar errada.
- */
-export function rotuloDeOrigem(origem: LinhaDeImportacao["origem"]): string {
-  return ROTULO_DE_ORIGEM[origem];
-}
 
 /**
  * O fuso é fixado, não herdado.

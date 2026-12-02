@@ -466,7 +466,10 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
   — seletor de categorias agrupado por pote, com busca. Usado pela `/revisao`
   (`TelaDeRevisao`), por `painel/trocar-categoria` e pelo
   `painel/ajustar-varios-meses`. `atualId` marca a categoria atual sem permitir
-  tocá-la.
+  tocá-la e é **obrigatória** (`string | null`): a `/revisao` já esqueceu de
+  passá-la. `desabilitada` trava os botões durante a gravação, e
+  `semResultado` é o texto da busca vazia, porque cada tela tem uma saída
+  diferente (só a `/revisao` tem "fora do cálculo").
 - **`categorias.ts`** (mesma pasta) — o tipo `CategoriaEscolhivel` e as funções
   puras `agruparPorPote` e `filtrarCategorias`. `gerir-regras` e `categorias/`
   importam só o tipo; o componente acima não é usado por elas.
@@ -476,10 +479,14 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
   (`NovaCategoriaNaRevisao`). `validarCategoria` é a **mesma** função no cliente
   (feedback rápido) e no servidor (a validação que vale); não escreva outra regra
   de nome/emoji.
+- **`src/lib/origem.ts`** — `rotuloDeOrigem`: "conta" ou "cartão", a única
+  tradução da coluna `origem`. Usada pela lista de envios, pela `/revisao`, pela
+  `/formatos` e pela confirmação de remover o mês. Mora em `lib/` para a tela
+  não trazer para o cliente o módulo de consulta de envios.
 - **`src/lib/mes.ts`** — mês como texto `"AAAA-MM"`: `formatoDeMesValido` (01 a
   12, mais estrito que o `check` do banco), `rotuloDeMes`, `rotuloCurtoDeMes`,
-  `nomeDoMes`, `anoDoMes`, `abreviacaoDoMes`, `mesDeData` e `mesAtual`, estes
-  dois em UTC. Sem `Intl`. Use este arquivo em vez de regex ou
+  `nomeDoMes`, `anoDoMes`, `abreviacaoDoMes`, `compararMes` (para o `sort`),
+  `mesDeData` e `mesAtual`, estes dois em UTC. Sem `Intl`. Use este arquivo em vez de regex ou
   `toLocaleString` novos.
 - **`mesDoLancamento()`** — `src/features/upload/importar-extrato/mesDoLancamento.ts`
   — em que mês cada lançamento importado conta: conta e cartão à vista pela
@@ -514,6 +521,10 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
   **sem apagar a sombra**, se ela for de outro ajuste. Só restaura se
   `oAjusteAindaVale()` (`desfazerAjuste.ts`) disser que ninguém mexeu depois.
   Caminho novo que grave em lançamento precisa ser conferido contra essa guarda.
+  O `jsonb` da sombra passa por `lerItensDaSombra()` antes de virar `UPDATE`,
+  e `restaurar()` mora com ele em `restaurarDoAjuste.ts` (puro, com teste). A
+  recusa que não muda mais (`semVolta`) tira o botão "Desfazer" da tela; falha
+  passageira o mantém.
   **É a única operação que
   reescreve o passado de propósito**, e não toca em `classification_rules`.
 - **Entradas do ano** — `src/features/painel/entradas-do-ano/` (spec 19). Na
@@ -581,6 +592,12 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
   recortam igual **no ano padrão**: a `/comparativo` não chama esta função, ela
   compõe `mesesDoAno` + `compararMeses` com o ano do `?ano=`. Recebe
   `cobertura`, não o histórico caro.
+- **"Este mês" no comparativo (D126, T116)** — `compararMeses` só devolve
+  `esteMesCentavos` e `diferencaCentavos` quando o mês de referência está no
+  recorte **e** está bem classificado; senão são `null`, e não zero.
+  `referenciaNoRecorte` diz se ele está, e num ano que já passou a
+  `leituraDaMedia` vira `"ano-passado"` (só a média do próprio ano). O destaque
+  da barra é o `mesDeReferencia`, não "a última barra".
 - **`PoteDoComparativo`** — `src/features/painel/comparar-meses/poteDoComparativo.ts`
   — `Pick` de `PoteNoPainel` (id, slug, nome, emoji, cor), que mora em
   `painel-do-mes/painelDoMes.types.ts`. Não redefina o pote à mão.
@@ -659,7 +676,10 @@ perderia um lançamento real por causa do primeiro.
 > - **por mês**, no pé da `/dashboard` (`painel/remover-o-mes/`, spec 14) — a
 >   unidade é o mês, e ela apaga **os envios que o formaram**. Não há conferência
 >   de dono ali de propósito: um mês não é alça de nada, só vira linha depois de
->   cruzar com o `user_id` da sessão.
+>   cruzar com o `user_id` da sessão. **Mas ele só apaga o que a tela listou
+>   (D129):** a confirmação devolve os `importId` que mostrou, o serviço compara
+>   com o `returning` do `delete` (`osMesmosEnvios`) e, se diferirem, a
+>   transação volta atrás sem apagar nada.
 >
 > ⚠ **Remover o mês tem de apagar a linha de `imports`, não só os lançamentos.**
 > Com a linha viva, o `unique (user_id, hash)` recusaria o reenvio do arquivo

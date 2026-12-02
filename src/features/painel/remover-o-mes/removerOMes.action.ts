@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { garantirUsuario } from "@/features/autenticacao/garantir-usuario/garantirUsuario.service";
 import { formatoDeMesValido } from "@/lib/mes";
+import { ehUuid } from "@/lib/uuid";
 import { enviosDoMes } from "./enviosDoMes.service";
 import { oQueSaiDoMes, type OQueSaiDoMes } from "./oQueSaiDoMes";
 import {
@@ -23,6 +24,9 @@ export type ResultadoDoResumo =
 
 const FALHA = "Não deu para remover agora. Nada foi apagado pela metade.";
 
+const PEDIDO_INCOMPLETO =
+  "Não entendi o pedido. Recarregue a tela e abra a confirmação de novo.";
+
 /**
  * O que sairia, para a tela mostrar **antes** de apagar.
  *
@@ -35,10 +39,15 @@ const FALHA = "Não deu para remover agora. Nada foi apagado pela metade.";
  * meses. Pendurar esta consulta em todo carregamento do painel faria todo mundo
  * pagar pelo caso raro — a tela pergunta quando o dedo toca.
  */
-export async function resumoDaRemocao(mes: string): Promise<ResultadoDoResumo> {
+export async function resumoDaRemocao(
+  mes: unknown,
+): Promise<ResultadoDoResumo> {
   const usuario = await garantirUsuario();
 
-  if (!formatoDeMesValido(mes)) return { ok: false, erro: NAO_ENCONTRADO };
+  // Uma action recebe o que o cliente quiser: `["2026-01"]` passa no regex.
+  if (typeof mes !== "string" || !formatoDeMesValido(mes)) {
+    return { ok: false, erro: NAO_ENCONTRADO };
+  }
 
   try {
     const resumo = oQueSaiDoMes(mes, await enviosDoMes(usuario.id, mes));
@@ -48,7 +57,11 @@ export async function resumoDaRemocao(mes: string): Promise<ResultadoDoResumo> {
      * uma ramificação só e nunca chega a desenhar uma confirmação de "apagar
      * nada" — que é o que ela mostraria se o mês tivesse saído noutra aba.
      */
-    if (resumo.envios.length === 0) return { ok: false, erro: NAO_ENCONTRADO };
+    if (resumo.envios.length === 0) {
+      // A resposta diz "a tela foi atualizada": que seja verdade.
+      revalidarOndeOMesAparece();
+      return { ok: false, erro: NAO_ENCONTRADO };
+    }
 
     return { ok: true, resumo };
   } catch (erro) {
@@ -71,16 +84,26 @@ export async function removerMes(
   const usuario = await garantirUsuario();
   const mes = String(dados.get("mes") ?? "");
 
+  /*
+   * Os envios que a confirmação listou (D129). Sem eles — um cliente velho ou
+   * forjado — não há o que conferir, e apagar às cegas é justo o que a conferência
+   * existe para impedir.
+   */
+  const enviados = dados.getAll("importId");
+  const listados = enviados.filter((id): id is string => ehUuid(id));
+
+  if (listados.length === 0 || listados.length !== enviados.length) {
+    return { ok: false, erro: PEDIDO_INCOMPLETO };
+  }
+
   try {
-    const resultado = await removerOMes(usuario.id, mes);
+    // Mês que não existe mais (outra aba, outro clique) volta como recusa.
+    const resultado = await removerOMes(usuario.id, mes, listados);
 
-    // Mês que não existe mais (outra aba, outro clique) é recusa, e não um
-    // sucesso com zeros que redirecionaria sem aviso.
-    if (resultado.ok && resultado.envios === 0) {
-      return { ok: false, erro: NAO_ENCONTRADO };
+    // A recusa por "mês que não existe mais" também: a tela estava velha.
+    if (resultado.ok || resultado.erro === NAO_ENCONTRADO) {
+      revalidarOndeOMesAparece();
     }
-
-    if (resultado.ok) revalidarOndeOMesAparece();
 
     return resultado;
   } catch (erro) {

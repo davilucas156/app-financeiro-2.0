@@ -51,10 +51,3 @@ export function anosDaSerie(linhas: LinhaDoComparativo[]): number {
 
   return vistos.size;
 }
-
-/** O mês mais recente da série de uma linha, ou `undefined` se a série estiver vazia. */
-export function ultimoMesDaLinha(
-  linha: LinhaDoComparativo,
-): string | undefined {
-  return linha.serie.at(-1)?.mes;
-}

@@ -1,4 +1,4 @@
-import { rotuloDeOrigem } from "@/features/upload/enviar-extrato/exibirEnvio";
+import { rotuloDeOrigem, type OrigemDoExtrato } from "@/lib/origem";
 import { anoDoMes, compararMes, nomeDoMes } from "@/lib/mes";
 import { contar } from "@/lib/plural";
 
@@ -36,7 +36,7 @@ import { contar } from "@/lib/plural";
 export type LinhaDoEnvioPorMes = {
   importId: string;
   nomeArquivo: string;
-  origem: "csv_conta" | "csv_cartao";
+  origem: OrigemDoExtrato;
   mes: string;
   lancamentos: number;
 };
@@ -160,4 +160,24 @@ export function fraseDoTransbordo(
   const nome = nomeDoMes(atingido.mes, anoDoMes(mesRemovido));
 
   return `${nome} perde ${contar(atingido.lancamentos, "lançamento", "lançamentos")}`;
+}
+
+/**
+ * Os envios que o servidor apagou são **exatamente** os que a tela listou?
+ *
+ * ⚠ É a conferência da D129: quem confirmou leu uma lista, e um envio que
+ * chegou (ou saiu) depois não pode ir junto sem ter sido lido. Compara
+ * conjuntos: a ordem e a repetição (um envio aparece em vários meses) não
+ * importam.
+ */
+export function osMesmosEnvios(
+  listados: readonly string[],
+  apagados: readonly string[],
+): boolean {
+  const lista = new Set(listados);
+  const apagado = new Set(apagados);
+
+  return (
+    lista.size === apagado.size && [...lista].every((id) => apagado.has(id))
+  );
 }

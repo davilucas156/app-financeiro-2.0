@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
-import { rotuloDeOrigem } from "@/features/upload/enviar-extrato/exibirEnvio";
+import { rotuloDeOrigem } from "@/lib/origem";
 import { diaEMes, emReais } from "@/lib/dinheiro";
 import type { PendenteParaRevisar } from "./pendentes";
 

@@ -272,3 +272,70 @@ describe("a série e a lista de potes", () => {
     expect(r.linhas.map((l) => l.poteId)).toEqual(["novo", "antigo"]);
   });
 });
+
+describe("o mês de referência fora do recorte ou pouco classificado (D126, T116)", () => {
+  it("⚠ ano que já passou: 'este mês' e a diferença ficam nulos, e não zero", () => {
+    // Recorte de 2025, referência em 2026-06 (como `?ano=2025`).
+    const r = compararMeses(
+      [
+        mes("2025-01", 100, { casa: 100_000 }),
+        mes("2025-02", 100, { casa: 200_000 }),
+      ],
+      "2026-06",
+    );
+
+    expect(r.referenciaNoRecorte).toBe(false);
+    expect(r.linhas[0]).toMatchObject({
+      esteMesCentavos: null,
+      mediaCentavos: 150_000,
+      diferencaCentavos: null,
+    });
+    // A série continua inteira.
+    expect(r.linhas[0].serie).toHaveLength(2);
+  });
+
+  it("⚠ mês atual pouco classificado não vira 'você melhorou'", () => {
+    const r = compararMeses(
+      [
+        mes("2026-05", 100, { casa: 100_000 }),
+        mes("2026-06", 30, { casa: 20_000 }),
+      ],
+      "2026-06",
+    );
+
+    expect(r.referenciaNoRecorte).toBe(true);
+    expect(r.linhas[0]).toMatchObject({
+      esteMesCentavos: null,
+      mediaCentavos: 100_000,
+      diferencaCentavos: null,
+    });
+    // Mas a barra do mês continua lá, marcada como não confiável.
+    expect(r.linhas[0].serie.at(-1)).toEqual({
+      mes: "2026-06",
+      totalCentavos: 20_000,
+      confiavel: false,
+    });
+  });
+
+  it("lista vazia: sem linhas e sem referência no recorte", () => {
+    const r = compararMeses([], "2026-06");
+
+    expect(r.linhas).toEqual([]);
+    expect(r.referenciaNoRecorte).toBe(false);
+  });
+
+  it("mês atual confiável continua comparando", () => {
+    const r = compararMeses(
+      [
+        mes("2026-05", 100, { casa: 100_000 }),
+        mes("2026-06", 100, { casa: 130_000 }),
+      ],
+      "2026-06",
+    );
+
+    expect(r.linhas[0]).toMatchObject({
+      esteMesCentavos: 130_000,
+      diferencaCentavos: 30_000,
+    });
+  });
+});

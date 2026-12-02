@@ -10,6 +10,7 @@ import { getDb } from "@/lib/db";
 import type { TransacaoDoBanco } from "@/lib/transacaoDoBanco";
 import { oAjusteAindaVale } from "./desfazerAjuste";
 import type { ItemDoAjuste } from "./itemDoAjuste";
+import { lerItensDaSombra, restaurar } from "./restaurarDoAjuste";
 
 /**
  * Desfazer o último ajuste em vários meses (spec 18, C5).
@@ -42,8 +43,13 @@ import type { ItemDoAjuste } from "./itemDoAjuste";
  * podendo ser desfeito.
  */
 
+/**
+ * `semVolta`: a recusa é **definitiva** para o ajuste que a tela mostra, e
+ * apertar de novo só repetiria a mesma frase (T37). Falha passageira, como a
+ * transação que caiu, não leva a marca: ali tentar de novo resolve.
+ */
 export type ResultadoDoDesfazerAjuste =
-  { ok: true; quantos: number } | { ok: false; erro: string };
+  { ok: true; quantos: number } | { ok: false; erro: string; semVolta?: true };
 
 const NADA_PARA_DESFAZER =
   "Não há nada para desfazer. Recarregue a tela se ela parecer atrasada.";
@@ -53,6 +59,9 @@ const FOI_SUBSTITUIDO =
 
 const LANCAMENTOS_SUMIRAM =
   "Os lançamentos desse ajuste não existem mais, então não há o que desfazer.";
+
+const REGISTRO_ILEGIVEL =
+  "O registro desse ajuste está ilegível, então não dá para desfazer. Nada foi alterado.";
 
 const MUDOU_DEPOIS =
   "Esses lançamentos foram mexidos depois do ajuste, então não dá para desfazer sem pisar na escolha nova. Nada foi alterado.";
@@ -71,17 +80,42 @@ export async function desfazerAjuste(
       .for("update")
       .limit(1);
 
-    if (!sombra) return { ok: false as const, erro: NADA_PARA_DESFAZER };
+    if (!sombra) {
+      return {
+        ok: false as const,
+        erro: NADA_PARA_DESFAZER,
+        semVolta: true as const,
+      };
+    }
 
     // ⚠ Sai **sem** `apagarSombra`: esta sombra é de outro ajuste.
     if (sombra.instante.getTime() !== instanteVisto.getTime()) {
-      return { ok: false as const, erro: FOI_SUBSTITUIDO };
+      return {
+        ok: false as const,
+        erro: FOI_SUBSTITUIDO,
+        semVolta: true as const,
+      };
     }
 
     const apagarSombra = () =>
       tx.delete(ajusteEmLote).where(eq(ajusteEmLote.userId, userId));
 
-    const ids = sombra.itens.map((i) => i.id);
+    /*
+     * `itens` é jsonb: o banco só garante que é JSON. Ilegível não serve nem
+     * hoje nem depois, então a linha sai junto com a recusa.
+     */
+    const itens = lerItensDaSombra(sombra.itens);
+
+    if (itens === null) {
+      await apagarSombra();
+      return {
+        ok: false as const,
+        erro: REGISTRO_ILEGIVEL,
+        semVolta: true as const,
+      };
+    }
+
+    const ids = itens.map((i) => i.id);
 
     // Lançamento que sumiu (o envio foi removido) simplesmente não está aqui.
     const atuais = await tx
@@ -100,29 +134,31 @@ export async function desfazerAjuste(
     // Antes da guarda porque a frase é outra: sumir não é ter sido mexido.
     if (atuais.length === 0) {
       await apagarSombra();
-      return { ok: false as const, erro: LANCAMENTOS_SUMIRAM };
+      return {
+        ok: false as const,
+        erro: LANCAMENTOS_SUMIRAM,
+        semVolta: true as const,
+      };
     }
 
-    if (!oAjusteAindaVale(sombra, atuais)) {
+    if (!oAjusteAindaVale({ ...sombra, itens }, atuais)) {
       await apagarSombra();
-      return { ok: false as const, erro: MUDOU_DEPOIS };
+      return {
+        ok: false as const,
+        erro: MUDOU_DEPOIS,
+        semVolta: true as const,
+      };
     }
 
     const [categoriasQueExistem, regrasQueExistem] = await Promise.all([
-      existentes(tx, categories, sombra.itens, (i) => i.categoriaId, userId),
-      existentes(
-        tx,
-        classificationRules,
-        sombra.itens,
-        (i) => i.regraId,
-        userId,
-      ),
+      existentes(tx, categories, itens, (i) => i.categoriaId, userId),
+      existentes(tx, classificationRules, itens, (i) => i.regraId, userId),
     ]);
 
     const presentes = new Set(atuais.map((a) => a.id));
     let quantos = 0;
 
-    for (const item of sombra.itens) {
+    for (const item of itens) {
       if (!presentes.has(item.id)) continue;
 
       await tx
@@ -169,73 +205,4 @@ async function existentes(
     .for("key share");
 
   return new Set(linhas.map((l) => l.id));
-}
-
-/** Todas as colunas que o desfazer grava. Faltar ou sobrar uma não compila. */
-type EstadoRestaurado = Required<
-  Pick<
-    typeof transactions.$inferInsert,
-    | "categoriaId"
-    | "classificadoPor"
-    | "regraId"
-    | "regraChave"
-    | "fonteDaSugestao"
-    | "classificadoEm"
-    | "tiradoPorVoceEm"
-    | "status"
-    | "motivo"
-  >
->;
-
-/**
- * O lançamento como ele estava — com uma guarda, como a do `restaurar` de
- * `revisar-lancamento/desfazer.ts`.
- *
- * ⚠ **Categoria que já não existe**: restaurar `classificado_por` com
- * `categoria_id` nulo bateria no `transactions_classificacao_ck`. O lançamento
- * volta **pendente e limpo**, e é honesto — não há para onde voltar, e inventar
- * uma categoria seria pior do que pedir a decisão de novo.
- *
- * ⚠ **Regra que já não existe** só perde o `regra_id`; a `regra_chave`
- * congelada fica, que é exatamente para isso que ela existe.
- *
- * ⚠ **`tirado_por_voce_em` sempre zera**: o `transactions_tirado_por_voce_ck`
- * exige que ela seja nula fora de `excluido`.
- */
-function restaurar(
-  item: ItemDoAjuste,
-  categorias: Set<string>,
-  regras: Set<string>,
-): EstadoRestaurado {
-  // O `satisfies` é necessário: chave a mais que entra por spread não é conferida.
-  const comum = {
-    tiradoPorVoceEm: null,
-  } satisfies Partial<EstadoRestaurado>;
-
-  if (item.categoriaId !== null && !categorias.has(item.categoriaId)) {
-    return {
-      ...comum,
-      categoriaId: null,
-      classificadoPor: null,
-      regraId: null,
-      regraChave: null,
-      fonteDaSugestao: null,
-      classificadoEm: null,
-      status: "revisao_pendente" as const,
-      motivo: "a categoria deste lançamento foi apagada depois do ajuste",
-    };
-  }
-
-  return {
-    ...comum,
-    categoriaId: item.categoriaId,
-    classificadoPor: item.classificadoPor,
-    regraId:
-      item.regraId !== null && regras.has(item.regraId) ? item.regraId : null,
-    regraChave: item.regraChave,
-    fonteDaSugestao: item.fonteDaSugestao,
-    classificadoEm: item.classificadoEm ? new Date(item.classificadoEm) : null,
-    status: item.status,
-    motivo: item.motivo,
-  };
 }

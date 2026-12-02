@@ -161,10 +161,28 @@ describe("leituraDaMedia: o que a tela afirma quando o ano é curto (T136)", () 
   /** O caminho da página: recorta pelo ano, compara, e lê o resultado. */
   const ler = (historico: ReturnType<typeof mes>[], ano: string) => {
     const mesMaisRecente = historico.at(-1)!.mes;
-    const { media } = compararMeses(mesesDoAno(historico, ano), mesMaisRecente);
+    const { media, referenciaNoRecorte } = compararMeses(
+      mesesDoAno(historico, ano),
+      mesMaisRecente,
+    );
 
-    return leituraDaMedia(media, anosDoHistorico(historico), ano);
+    return leituraDaMedia(
+      media,
+      anosDoHistorico(historico),
+      ano,
+      referenciaNoRecorte,
+    );
   };
+
+  it("⚠ num ano que já passou, não cita o mês de referência: só a média do próprio ano (D126)", () => {
+    const historico = [mes("2025-01"), mes("2025-02"), mes("2026-06")];
+
+    expect(ler(historico, "2025")).toEqual({
+      tipo: "ano-passado",
+      ano: "2025",
+      mesesNaMedia: 2,
+    });
+  });
 
   it("com um mês só na conta, é o primeiro mês da conta", () => {
     expect(ler([mes("2026-12")], "2026")).toEqual({

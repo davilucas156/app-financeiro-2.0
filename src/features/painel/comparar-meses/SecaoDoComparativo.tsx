@@ -4,12 +4,7 @@ import { Card } from "@/components/ui/Card";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { emReais } from "@/lib/dinheiro";
 import { abreviacaoDoMes, anoDoMes, rotuloDeMes } from "@/lib/mes";
-import {
-  larguraEmPct,
-  anosDaSerie,
-  ultimoMesDaLinha,
-  maiorValorDaTela,
-} from "./escalaDasBarras";
+import { larguraEmPct, anosDaSerie, maiorValorDaTela } from "./escalaDasBarras";
 import { estiloDoPote } from "@/features/aparencia/tema/estiloDoPote";
 import { hrefDoMesNoPote } from "@/features/painel/navegar-entre-meses/hrefs";
 import {
@@ -114,7 +109,7 @@ export function SecaoDoComparativo({
                     valor={valor}
                     teto={teto}
                     pote={pote}
-                    atual={valor.mes === ultimoMesDaLinha(linha)}
+                    atual={valor.mes === mesDeReferencia}
                     comAno={comAno}
                   />
                 ))}
@@ -172,6 +167,17 @@ function Frase({
           <span className="text-text">{rotuloDeMes(mes)}</span>{" "}
           <span className="text-text">{leitura.frase}</span> — a média é a dos
           meses classificados.
+        </p>
+      );
+
+    case "ano-passado":
+      return (
+        <p className="font-mono text-3xs leading-relaxed text-dim">
+          Cada pote, mês a mês, em {leitura.ano}. A linha da média é{" "}
+          {leitura.mesesNaMedia === 1
+            ? "a do único mês classificado"
+            : `a dos ${leitura.mesesNaMedia} meses classificados`}{" "}
+          do ano.
         </p>
       );
 

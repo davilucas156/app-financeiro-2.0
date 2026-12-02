@@ -36,6 +36,14 @@ import {
  * com eles (nada). Apagar 27 regras por engano num toque seria a pior sessão
  * possível nesta tela.
  */
+/**
+ * O que acontece com o que a regra já classificou, no singular e no plural.
+ * "Os 1 lançamentos" faz a tela parecer descuidada justo na hora de confirmar.
+ */
+function fraseDoQueFica(n: number, plural: string, singular: string): string {
+  return n === 1 ? singular : plural.replace("{n}", String(n));
+}
+
 export function CartaoDaRegra({
   regra,
   categorias,
@@ -202,8 +210,14 @@ function Editor({
       </label>
 
       <p className="mt-3 text-2xs leading-relaxed text-dim">
-        Vale daqui para frente. Os {regra.jaClassificou} lançamentos que ela já
-        classificou ficam como estão.
+        Vale daqui para frente.{" "}
+        {regra.jaClassificou === 0
+          ? "Ela ainda não classificou nenhum lançamento."
+          : fraseDoQueFica(
+              regra.jaClassificou,
+              "Os {n} lançamentos que ela já classificou ficam como estão.",
+              "O lançamento que ela já classificou fica como está.",
+            )}
       </p>
 
       <div className="mt-4 flex gap-2">
@@ -251,7 +265,11 @@ function Exclusao({
       <p className="mt-1.5 text-xs leading-relaxed text-dim">
         {regra.jaClassificou === 0
           ? "Ela nunca classificou nada, então nenhum lançamento muda."
-          : `Os ${regra.jaClassificou} lançamentos que ela já classificou ficam onde estão — e continuam explicados pelo texto que os pegou. O que muda é daqui para frente: eles vão passar a pedir decisão na próxima importação.`}
+          : fraseDoQueFica(
+              regra.jaClassificou,
+              "Os {n} lançamentos que ela já classificou ficam onde estão — e continuam explicados pelo texto que os pegou. O que muda é daqui para frente: eles vão passar a pedir decisão na próxima importação.",
+              "O lançamento que ela já classificou fica onde está — e continua explicado pelo texto que o pegou. O que muda é daqui para frente: ele vai passar a pedir decisão na próxima importação.",
+            )}
       </p>
 
       <div className="mt-4 flex gap-2">

@@ -137,6 +137,7 @@ export function TrocarCategoria({
           categorias={categorias}
           direcao={lancamento.direcao}
           atualId={lancamento.categoriaId}
+          desabilitada={gravando}
           aoEscolher={escolher}
           titulo="Trocar para"
         />

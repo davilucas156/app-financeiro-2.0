@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   fraseDoTransbordo,
   oQueSaiDoMes,
+  osMesmosEnvios,
   type LinhaDoEnvioPorMes,
 } from "./oQueSaiDoMes";
 
@@ -145,5 +146,27 @@ describe("a frase do transbordo", () => {
     expect(
       fraseDoTransbordo({ mes: "2025-12", lancamentos: 3 }, "2026-01"),
     ).toBe("dezembro de 2025 perde 3 lançamentos");
+  });
+});
+
+describe("osMesmosEnvios: o que saiu é o que a tela listou (D129)", () => {
+  it("vale com os mesmos envios, em qualquer ordem", () => {
+    expect(osMesmosEnvios(["a", "b"], ["b", "a"])).toBe(true);
+  });
+
+  it("repetição não conta: um envio aparece em vários meses", () => {
+    expect(osMesmosEnvios(["a", "b"], ["a", "b", "a"])).toBe(true);
+  });
+
+  it("⚠ não vale se chegou um envio que a tela não listou", () => {
+    expect(osMesmosEnvios(["a"], ["a", "b"])).toBe(false);
+  });
+
+  it("não vale se um envio listado já não saiu", () => {
+    expect(osMesmosEnvios(["a", "b"], ["a"])).toBe(false);
+  });
+
+  it("não vale com o mesmo tamanho e ids diferentes", () => {
+    expect(osMesmosEnvios(["a", "b"], ["a", "c"])).toBe(false);
   });
 });

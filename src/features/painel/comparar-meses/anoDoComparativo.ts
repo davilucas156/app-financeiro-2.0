@@ -73,6 +73,7 @@ export function anoAnteriorDe(anos: string[], ano: string): string | undefined {
 /** O que a `/comparativo` pode afirmar sobre a média do ano mostrado. */
 export type LeituraDaMedia =
   | { tipo: "com-media"; frase: string }
+  | { tipo: "ano-passado"; ano: string; mesesNaMedia: number }
   | { tipo: "primeiro-mes-da-conta" }
   | { tipo: "primeiro-mes-do-ano"; anoAnterior: string }
   | { tipo: "falta-classificar"; descartados: number };
@@ -94,7 +95,17 @@ export function leituraDaMedia(
   media: MediaDoComparativo,
   anos: string[],
   ano: string,
+  referenciaNoRecorte: boolean,
 ): LeituraDaMedia {
+  /*
+   * ⚠ **Ano que já passou (D126).** A frase da média diz "{mês de referência}
+   * comparado com…", e esse mês não está nas barras: seria um sujeito que a
+   * tela não mostra. Aqui só se afirma o que se vê, a média do próprio ano.
+   */
+  if (media.pode && !referenciaNoRecorte) {
+    return { tipo: "ano-passado", ano, mesesNaMedia: media.mesesNaMedia };
+  }
+
   if (media.pode) return { tipo: "com-media", frase: media.frase };
 
   if (media.motivo === "anteriores-descartados") {
