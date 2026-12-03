@@ -7,12 +7,11 @@ import { restaurar, rumoDoDesfazer } from "./desfazer";
 /**
  * Desfazer a última decisão da revisão (tarefa D6).
  *
- * ## Não recebe id nenhum, e isso é a proteção
+ * ## O cliente não escolhe o que desfazer
  *
- * O cliente não diz **o que** desfazer — ele só pede "desfaça". Qual lançamento
- * volta sai da linha que o próprio servidor gravou em `decision_undo`, sob o
- * `user_id` da sessão. Não há id do navegador para conferir porque não há id do
- * navegador.
+ * Qual lançamento volta sai da linha que o próprio servidor gravou em
+ * `decision_undo`, sob o `user_id` da sessão. O id que vem da tela só é
+ * **comparado** com ela: se outra decisão trocou a sombra, recusa (T111).
  *
  * ## Desfazer reabre um lançamento, não a cascata
  *
@@ -49,6 +48,7 @@ const MUDOU_DEPOIS =
 
 export async function desfazerDecisao(
   userId: string,
+  transactionIdVisto: string,
 ): Promise<ResultadoDoDesfazer> {
   const db = getDb();
 
@@ -70,6 +70,11 @@ export async function desfazerDecisao(
       .limit(1);
 
     if (!vista) return { ok: false, erro: NADA_PARA_DESFAZER };
+
+    // O botão falava de outro lançamento. Recusa **sem apagar** a sombra.
+    if (vista.transactionId !== transactionIdVisto) {
+      return { ok: false, erro: SUBSTITUIDA };
+    }
 
     const doLancamento = and(
       eq(transactions.id, vista.transactionId),

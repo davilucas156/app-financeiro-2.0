@@ -29,6 +29,13 @@ import { ROTA_ENTRAR } from "@/features/autenticacao/rotas-de-acesso";
 /** O que precisamos do Clerk — carregado só quando a linha falta. */
 type Perfil = { email: string | null; nome: string | null };
 
+/** O usuário, e se a falta dele é por o e-mail estar em outra conta (T92). */
+type Resolvido = { usuario: Usuario | null; emailEmUso: boolean };
+
+function com(usuario: Usuario | null): Resolvido {
+  return { usuario, emailEmUso: false };
+}
+
 /**
  * A parte que fala com o banco, separada do `auth()` para caber num teste.
  *
@@ -38,7 +45,7 @@ type Perfil = { email: string | null; nome: string | null };
 async function resolverUsuario(
   userId: string,
   carregarPerfil: () => Promise<Perfil>,
-): Promise<Usuario | null> {
+): Promise<Resolvido> {
   const db = getDb();
 
   const [existente] = await db
@@ -62,10 +69,10 @@ async function resolverUsuario(
         .where(eq(users.id, userId))
         .returning();
 
-      return reativado ?? null;
+      return com(reativado ?? null);
     }
 
-    return existente;
+    return com(existente);
   }
 
   // Daqui para baixo, só na primeira visita da conta — ou enquanto o webhook
@@ -83,14 +90,14 @@ async function resolverUsuario(
 
   if (!usuario) {
     console.warn(`[garantir-usuario] ${userId} nao gravado: ${resultado}`);
-    return null;
+    return { usuario: null, emailEmUso: resultado === "ignorado_email_em_uso" };
   }
 
   console.log(
     `[garantir-usuario] ${resultado} para ${userId} (webhook nao chegou)`,
   );
 
-  return usuario;
+  return com(usuario);
 }
 
 async function perfilDoClerk(): Promise<Perfil> {
@@ -117,12 +124,21 @@ async function perfilDoClerk(): Promise<Perfil> {
  * `cache()` do React vale por requisição, então não há risco de uma sessão
  * enxergar a outra.
  */
-export const obterUsuarioAtual = cache(async (): Promise<Usuario | null> => {
+const resolverSessao = cache(async (): Promise<Resolvido> => {
   const { userId } = await auth();
-  if (!userId) return null;
+  if (!userId) return com(null);
 
   return resolverUsuario(userId, perfilDoClerk);
 });
+
+export async function obterUsuarioAtual(): Promise<Usuario | null> {
+  return (await resolverSessao()).usuario;
+}
+
+/** A sessão ficou sem linha porque o e-mail é de outra conta? (T92) */
+export async function emailEstaEmUso(): Promise<boolean> {
+  return (await resolverSessao()).emailEmUso;
+}
 
 /**
  * Igual à anterior, mas para quem **não tem decisão a tomar**: rota interna

@@ -81,3 +81,21 @@ export function recusar(arquivo: {
  * `somarOMes` e nos totais, que somam em `number`).
  */
 export const TETO_DO_LANCAMENTO_CENTAVOS = 2_147_483_647;
+
+/**
+ * Quantos lançamentos um arquivo pode ter (T94). Um extrato de um ano fica bem
+ * abaixo; acima disto o pareamento e a gravação passam a custar segundos.
+ */
+export const MAXIMO_DE_LANCAMENTOS = 10_000;
+
+/** Linhas por `insert`, dentro do limite de parâmetros do Postgres. */
+export const LANCAMENTOS_POR_INSERT = 1_000;
+
+/** A frase da recusa, ou `null` quando cabe. */
+export function recusarPorQuantidade(quantos: number): string | null {
+  if (quantos <= MAXIMO_DE_LANCAMENTOS) return null;
+
+  const n = (v: number) => v.toLocaleString("pt-BR");
+
+  return `tem ${n(quantos)} lançamentos, e o limite é ${n(MAXIMO_DE_LANCAMENTOS)} por arquivo. Exporte um período menor.`;
+}

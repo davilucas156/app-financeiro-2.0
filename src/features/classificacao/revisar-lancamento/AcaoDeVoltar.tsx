@@ -45,9 +45,10 @@ export function AcaoDeVoltar({ voltar }: { voltar: PodeVoltar | null }) {
         }
         onClick={() =>
           iniciar(async () => {
+            if (!voltar) return;
             setErro(null);
             try {
-              const r = await desfazer();
+              const r = await desfazer(voltar.transactionId);
               // Sucesso não precisa de aviso: o lançamento anterior voltando
               // ao topo da fila **é** o aviso.
               if (!r.ok) setErro(r.erro);

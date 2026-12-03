@@ -77,6 +77,15 @@ export async function aplicarAjuste(
       if (!destino) return { ok: false as const, erro: DESTINO_NAO_ENCONTRADO };
     }
 
+    // ⚠ **A sombra primeiro, os lançamentos depois**, a mesma ordem do
+    // desfazer (T26): ao contrário, "Aplicar" numa aba e "Desfazer" na outra
+    // se travavam.
+    await tx
+      .select({ userId: ajusteEmLote.userId })
+      .from(ajusteEmLote)
+      .where(eq(ajusteEmLote.userId, userId))
+      .for("update");
+
     const linhas = await lancamentosDoAjuste(tx, userId, pedido, true);
 
     if (linhas.length !== pedido.esperados) {

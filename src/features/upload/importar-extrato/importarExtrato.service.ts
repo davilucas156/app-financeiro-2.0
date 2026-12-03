@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { emBlocos } from "@/lib/emBlocos";
 import { formatoDeMesValido } from "@/lib/mes";
 import {
   classificationRules,
@@ -24,7 +25,12 @@ import {
   reconhecer,
   type Reconhecimento,
 } from "@/features/upload/ler-arquivo/reconhecer";
-import { recusar, type CampoDeEnvio } from "@/features/upload/limites";
+import {
+  LANCAMENTOS_POR_INSERT,
+  recusar,
+  recusarPorQuantidade,
+  type CampoDeEnvio,
+} from "@/features/upload/limites";
 
 /**
  * A gravação da importação (tarefa D2).
@@ -222,8 +228,17 @@ export async function importarExtrato(
     leitura: paraLancamentos(l.reconhecido),
   }));
 
+  // Antes de parear e de tocar no banco (T94).
+  for (const l of leituras) {
+    const problema = recusarPorQuantidade(l.leitura.lancamentos.length);
+    if (problema) {
+      return { ok: false, erro: `${l.arquivo.nome}: ${problema}` };
+    }
+  }
+
   const doArquivo = leituras.map((l) => ({
     origem: l.origem,
+    formato: l.reconhecido.formato,
     lancamentos: l.leitura.lancamentos,
   }));
 
@@ -323,21 +338,26 @@ export async function importarExtrato(
       // `entraram` conta o que o `returning` devolveu, e não o que foi
       // tentado: com `do nothing`, a linha que colide não volta. O número na
       // tela é o que de fato entrou, não uma promessa.
-      const inseridas =
-        linhas.length === 0
-          ? []
-          : await tx
-              .insert(transactions)
-              .values(linhas)
-              .onConflictDoNothing()
-              .returning({ id: transactions.id });
+      // Em blocos, na mesma transação: num `insert` só, um arquivo grande
+      // passaria do limite de parâmetros do Postgres (T94).
+      let inseridas = 0;
 
-      contagem.set(l.origem, inseridas.length);
+      for (const bloco of emBlocos(linhas, LANCAMENTOS_POR_INSERT)) {
+        const voltaram = await tx
+          .insert(transactions)
+          .values(bloco)
+          .onConflictDoNothing()
+          .returning({ id: transactions.id });
+
+        inseridas += voltaram.length;
+      }
+
+      contagem.set(l.origem, inseridas);
 
       await tx
         .update(imports)
-        .set({ lancamentosImportados: inseridas.length })
-        .where(eq(imports.id, registro.id));
+        .set({ lancamentosImportados: inseridas })
+        .where(and(eq(imports.id, registro.id), eq(imports.userId, userId)));
     }
 
     return { contagem, decisao };

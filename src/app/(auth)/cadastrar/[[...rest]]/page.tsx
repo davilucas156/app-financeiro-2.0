@@ -4,6 +4,7 @@ import { destinoInicial } from "@/features/autenticacao/destino-inicial";
 import { temaAtual } from "@/features/aparencia/tema/temaAtual";
 import { CadastrarUsuario } from "@/features/autenticacao/cadastrar-usuario/CadastrarUsuario";
 import {
+  estaEmConflito,
   foiRecusado,
   ROTA_ACESSO_NEGADO,
   ROTA_ENTRAR,
@@ -19,12 +20,13 @@ export default async function CadastrarPage({
 }: PageProps<"/cadastrar/[[...rest]]">) {
   const { acesso } = await searchParams;
   const recusado = foiRecusado(acesso);
+  const conflito = estaEmConflito(acesso);
 
   // **Sem esta condição há laço infinito.** Quem foi recusado tem sessão: o
   // proxy o manda para cá, e o redirecionamento abaixo o mandaria de volta
   // para `/dashboard`, que o proxy manda para cá de novo. Esta é justamente a
   // tela que essa pessoa precisa ver.
-  if (!recusado) {
+  if (!recusado && !conflito) {
     const destino = await destinoInicial();
 
     // Só quem tem para onde ir sai daqui. **Visitante anônimo fica**: esta é
@@ -34,5 +36,11 @@ export default async function CadastrarPage({
     if (!ficar) redirect(destino);
   }
 
-  return <CadastrarUsuario naoConvidado={recusado} tema={await temaAtual()} />;
+  return (
+    <CadastrarUsuario
+      naoConvidado={recusado}
+      emConflito={conflito}
+      tema={await temaAtual()}
+    />
+  );
 }

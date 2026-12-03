@@ -12,6 +12,7 @@ const pendente = (p: Partial<LancamentoPendente> = {}): LancamentoPendente => ({
   valorCentavos: 1500,
   direcao: "saida",
   data: "2026-06-18",
+  mesReferencia: "2026-06",
   origem: "csv_cartao",
   parcela: null,
   categoriaDoBanco: null,
@@ -92,6 +93,23 @@ describe("quantos outros a regra pegaria junto", () => {
     );
 
     expect(r[0].pegaJunto).toBe(1);
+  });
+
+  it("só conta o mesmo mês: é onde a regra é aplicada na hora (T155)", () => {
+    const r = prepararRevisao(
+      [
+        pendente({ descricao: "PADARIA CEU AZUL   BETIM   BRA" }),
+        pendente({ descricao: "PADARIA CEU AZUL    BETIM    BRA" }),
+        pendente({
+          descricao: "PADARIA CEU AZUL     BETIM     BRA",
+          data: "2026-07-02",
+          mesReferencia: "2026-07",
+        }),
+      ],
+      contexto,
+    );
+
+    expect(r.map((p) => p.pegaJunto)).toEqual([1, 1, 0]);
   });
 
   it("não conta quem já tem categoria: a regra nova não o pegaria", () => {
@@ -196,6 +214,7 @@ describe("a regra que já pega o lançamento", () => {
     expect(r.jaPega).toEqual({
       texto: "Fulana de Tal",
       categoriaId: "aluguel",
+      mesmaRegra: true,
     });
   });
 
@@ -225,7 +244,12 @@ describe("a regra que já pega o lançamento", () => {
       ],
     });
 
-    expect(r.jaPega).toEqual({ texto: "PIX ENVIADO", categoriaId: "aluguel" });
+    // Outro critério: o "sempre" cria uma regra nova, não altera esta (T156).
+    expect(r.jaPega).toEqual({
+      texto: "PIX ENVIADO",
+      categoriaId: "aluguel",
+      mesmaRegra: false,
+    });
   });
 
   it("com exceção e padrão, quem aparece é a que de fato vence", () => {

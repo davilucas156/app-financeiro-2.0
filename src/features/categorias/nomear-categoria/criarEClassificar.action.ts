@@ -20,8 +20,14 @@ export async function criarEUsarAqui(entrada: {
   emoji: string;
   poteId: string;
   lancamentoId: string;
+  categoriaVista: string | null;
 }): Promise<ResultadoDeCriarEClassificar> {
-  if (!entrada || !ehUuid(entrada.poteId) || !ehUuid(entrada.lancamentoId)) {
+  if (
+    !entrada ||
+    !ehUuid(entrada.poteId) ||
+    !ehUuid(entrada.lancamentoId) ||
+    (entrada.categoriaVista !== null && !ehUuid(entrada.categoriaVista))
+  ) {
     return { ok: false, erro: "Não entendi esse pedido. Recarregue a tela." };
   }
 
@@ -40,6 +46,9 @@ export async function criarEUsarAqui(entrada: {
       erro: "Não conseguimos criar. Nada foi salvo — tente de novo.",
     };
   }
+
+  // Na recusa a tela está atrasada, e a fila precisa vir de novo (T111).
+  if (!resultado.ok) revalidatePath("/revisao");
 
   if (resultado.ok) {
     // A revisão avança sozinha: o que foi decidido some da fila. O painel

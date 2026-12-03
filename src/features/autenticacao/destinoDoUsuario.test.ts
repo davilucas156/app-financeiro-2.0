@@ -4,6 +4,7 @@ import { destinoDoUsuario } from "./destinoDoUsuario";
 import {
   ROTA_ACESSO_NEGADO,
   ROTA_BEM_VINDO,
+  ROTA_CONTA_EM_CONFLITO,
   ROTA_ENTRAR,
   ROTA_PAINEL,
 } from "./rotas-de-acesso";
@@ -34,6 +35,10 @@ describe("os quatro ramos", () => {
 });
 
 describe("bordas", () => {
+  it("e-mail de outra conta tem tela própria, e não a de não convidado", () => {
+    expect(destinoDoUsuario(null, true, true)).toBe(ROTA_CONTA_EM_CONFLITO);
+  });
+
   it("onboardingConcluidoEm nulo e data separam bem-vindo de painel", () => {
     expect(destinoDoUsuario(usuarioCom(null), true)).toBe(ROTA_BEM_VINDO);
     expect(destinoDoUsuario(usuarioCom(new Date(0)), true)).toBe(ROTA_PAINEL);

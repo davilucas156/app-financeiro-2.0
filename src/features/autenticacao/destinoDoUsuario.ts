@@ -2,6 +2,7 @@ import type { Usuario } from "@/db/schema";
 import {
   ROTA_ACESSO_NEGADO,
   ROTA_BEM_VINDO,
+  ROTA_CONTA_EM_CONFLITO,
   ROTA_ENTRAR,
   ROTA_PAINEL,
   type DestinoInicial,
@@ -23,6 +24,8 @@ import {
 export function destinoDoUsuario(
   usuario: Pick<Usuario, "onboardingConcluidoEm"> | null,
   temSessao: boolean,
+  /** Sem linha porque o e-mail já é de outra conta (T92). */
+  emailEmUso = false,
 ): DestinoInicial {
   if (usuario) {
     return usuario.onboardingConcluidoEm ? ROTA_PAINEL : ROTA_BEM_VINDO;
@@ -32,5 +35,8 @@ export function destinoDoUsuario(
   // — e-mail fora da allowlist (o caso comum) ou `obterUsuarioAtual()` ter
   // devolvido `null` por outro motivo com sessão viva. É aqui que "sem
   // sessão" e "com sessão, sem linha" se separam.
-  return temSessao ? ROTA_ACESSO_NEGADO : ROTA_ENTRAR;
+  if (!temSessao) return ROTA_ENTRAR;
+
+  // "Não convidado" seria mentira para quem é: o motivo é outro.
+  return emailEmUso ? ROTA_CONTA_EM_CONFLITO : ROTA_ACESSO_NEGADO;
 }

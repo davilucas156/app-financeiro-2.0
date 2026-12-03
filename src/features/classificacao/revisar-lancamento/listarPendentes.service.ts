@@ -17,7 +17,7 @@ import type { Classificado } from "@/features/classificacao/motor/sugestoes";
 import type { PoteNaGestao } from "@/features/categorias/gerir-categorias/categoriasNaTela";
 import { potesDoUsuario } from "@/features/categorias/gerir-categorias/potesDoUsuario";
 import type { CategoriaEscolhivel } from "./categorias";
-import type { PodeVoltar } from "./desfazer";
+import { podeVoltar, type PodeVoltar } from "./desfazer";
 import { naFilaDeRevisao } from "./filaDeRevisao";
 import {
   prepararRevisao,
@@ -33,16 +33,8 @@ import {
  * (`references/architecture.md`, Thin Client / Fat Server).
  */
 
-/**
- * O mês em que o lançamento conta (`transactions.mes_referencia`).
- *
- * Não é a data: numa parcela de cartão o mês é o da fatura, e a tela precisa
- * dele para não recalcular "data → mês" por conta própria.
- */
-export type PendenteComMes = PendenteParaRevisar & { mesReferencia: string };
-
 export type DadosDaRevisao = {
-  pendentes: PendenteComMes[];
+  pendentes: PendenteParaRevisar[];
   categorias: CategoriaEscolhivel[];
   /**
    * Os nove potes, para o "+ Nova categoria" da C2 da spec 05.
@@ -146,9 +138,15 @@ export async function listarPendentes(userId: string): Promise<DadosDaRevisao> {
        */
       db
         .select({
+          transactionId: decisionUndo.transactionId,
           descricao: transactions.descricaoOriginal,
           regraCriada: decisionUndo.regraCriada,
           irmaos: decisionUndo.irmaos,
+          decididoEm: decisionUndo.decididoEm,
+          statusDepois: decisionUndo.statusDepois,
+          classificadoEm: transactions.classificadoEm,
+          status: transactions.status,
+          tiradoPorVoceEm: transactions.tiradoPorVoceEm,
         })
         .from(decisionUndo)
         .innerJoin(
@@ -199,14 +197,10 @@ export async function listarPendentes(userId: string): Promise<DadosDaRevisao> {
 
   const idPorChave = mapaDeIdPorChave(categoriasEscolhiveis);
 
-  // `prepararRevisao` não conhece o mês; o id é a ponte entre a linha e o
-  // pendente que ela devolve.
-  const mesPorId = new Map(linhas.map((l) => [l.id, l.mesReferencia]));
-
   return {
     categorias: categoriasEscolhiveis,
     potes: potesDoBanco,
-    voltar: sombra[0] ?? null,
+    voltar: podeVoltar(sombra[0]),
     pendentes: prepararRevisao(linhas as LancamentoPendente[], {
       idPorChave,
       regras,
@@ -219,6 +213,6 @@ export async function listarPendentes(userId: string): Promise<DadosDaRevisao> {
         categoriaId: h.categoriaId!,
         chaveDaCategoria: chaveDaCategoria(h.poteSlug, h.categoriaSlug),
       })),
-    }).map((p) => ({ ...p, mesReferencia: mesPorId.get(p.id) ?? "" })),
+    }),
   };
 }

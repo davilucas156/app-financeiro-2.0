@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { prepararLancamentos } from "@/features/upload/ler-arquivo/preparar";
 import type { Lancamento } from "@/features/upload/ler-arquivo/lancamentos";
+import { FORMATOS } from "@/features/upload/ler-arquivo/formatos";
 import {
   classificarImportacao,
   problemaDaClassificacao,
@@ -8,6 +9,9 @@ import {
   VALOR_ALTO_CENTAVOS,
   type RegraAplicavel,
 } from "./classificarImportacao";
+
+/** A fatura do Inter: é dela que sai o "PAGAMENTO ON LINE". */
+const FATURA = FORMATOS.find((f) => f.id === "inter-fatura");
 
 /** ⚠ Nenhum nome real: as formas medidas, com comerciantes inventados. */
 
@@ -23,7 +27,7 @@ const lanc = (p: Partial<Lancamento> = {}): Lancamento => ({
 });
 
 const preparar = (lancamentos: Lancamento[]) =>
-  prepararLancamentos([{ origem: "csv_cartao", lancamentos }]);
+  prepararLancamentos([{ origem: "csv_cartao", formato: FATURA, lancamentos }]);
 
 const REGRA_PADARIA: RegraAplicavel = {
   id: "r-padaria",
@@ -218,7 +222,10 @@ describe("problemaDaClassificacao", () => {
 
   it("recusa chave de regra em lançamento que não veio de regra", () => {
     expect(
-      problemaDaClassificacao({ ...pendente, regraChave: "descricao_contem:X" }),
+      problemaDaClassificacao({
+        ...pendente,
+        regraChave: "descricao_contem:X",
+      }),
     ).toMatch(/chave da regra/);
   });
 
@@ -247,6 +254,8 @@ describe("tudo o que o motor produz é coerente", () => {
     ]);
 
     // Se alguma classificação fosse incoerente, `classificarImportacao` lançaria.
-    expect(() => classificarImportacao(preparados, [REGRA_PADARIA])).not.toThrow();
+    expect(() =>
+      classificarImportacao(preparados, [REGRA_PADARIA]),
+    ).not.toThrow();
   });
 });

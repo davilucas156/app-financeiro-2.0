@@ -87,17 +87,18 @@ const idPorChave = new Map<string, string>(
 function ler(caminho: string) {
   const r = reconhecer(readFileSync(caminho));
   if (!r.ok) throw new Error(`não reconheci ${caminho}: ${r.motivo}`);
-  return { origem: r.formato.origem, ...paraLancamentos(r) };
+  return {
+    origem: r.formato.origem,
+    formato: r.formato,
+    ...paraLancamentos(r),
+  };
 }
 
 function medir() {
   const conta = ler(ARQUIVOS.conta);
   const cartao = ler(ARQUIVOS.cartao);
 
-  const preparados = prepararLancamentos([
-    { origem: conta.origem, lancamentos: conta.lancamentos },
-    { origem: cartao.origem, lancamentos: cartao.lancamentos },
-  ]);
+  const preparados = prepararLancamentos([conta, cartao]);
 
   const regras = regrasSemente({ idPorChave, nomeDoTitular: TITULAR });
 

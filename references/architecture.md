@@ -422,7 +422,7 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
 - **`destinoDoUsuario()`** — `src/features/autenticacao/destinoDoUsuario.ts` —
   a decisão pura, sem I/O (testada). `/bem-vindo` a chama direto.
 - **Constantes de rota de acesso** — `src/features/autenticacao/rotas-de-acesso.ts`
-  — `ROTA_ENTRAR`, `ROTA_ACESSO_NEGADO`, `ROTA_BEM_VINDO`, `ROTA_PAINEL`,
+  — `ROTA_ENTRAR`, `ROTA_ACESSO_NEGADO`, `ROTA_CONTA_EM_CONFLITO`, `ROTA_BEM_VINDO`, `ROTA_PAINEL`,
   `ROTA_PASSOS` (o redirect do onboarding e o botão do painel vazio) e
   `foiRecusado()`. Puro, sem `server-only`, importável pelo `proxy.ts`.
 - **`obterUsuarioAtual()` / `garantirUsuario()`** —
@@ -523,7 +523,11 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
   O "Voltar" da revisão tem a decisão equivalente em `rumoDoDesfazer()`
   (`revisar-lancamento/desfazer.ts`). ⚠ **Ordem de locks nos dois caminhos:
   lançamento primeiro, sombra depois** (`decidirNaTransacao` e
-  `desfazerDecisao`); inverter um deles volta a dar deadlock.
+  `desfazerDecisao`); inverter um deles volta a dar deadlock. No ajuste em lote
+  é **a sombra primeiro, os lançamentos depois, sempre por `id`**
+  (`aplicarAjuste` e `desfazerAjuste`).
+  Toda decisão leva a `categoriaVista` e o "Voltar" leva o id que o botão
+  mostrava: o servidor recusa tela atrasada. O id só é comparado, nunca escolhe.
   Caminho novo que grave em lançamento precisa ser conferido contra essa guarda.
   O `jsonb` da sombra passa por `lerItensDaSombra()` antes de virar `UPDATE`,
   e `restaurar()` mora com ele em `restaurarDoAjuste.ts` (puro, com teste). A
@@ -905,6 +909,7 @@ são `/configuracoes` e `/passos`, que não leem dado do usuário.
 |---|---|
 | Sem sessão | `/entrar` |
 | Sessão, e-mail fora da allowlist | `/cadastrar?acesso=negado` |
+| Sessão, e-mail já ligado a outro id no banco | `/cadastrar?acesso=conflito` |
 | Sessão, convidado, onboarding pendente | `/bem-vindo` |
 | Sessão, convidado, onboarding concluído | `/dashboard` |
 

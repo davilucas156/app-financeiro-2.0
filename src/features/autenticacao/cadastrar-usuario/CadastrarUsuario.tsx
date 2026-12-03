@@ -18,12 +18,16 @@ import { linkSolicitarAcesso } from "@/features/autenticacao/contato";
  */
 export function CadastrarUsuario({
   naoConvidado = false,
+  emConflito = false,
   tema,
 }: {
   naoConvidado?: boolean;
+  /** O e-mail da sessão já é de outra conta no banco (T92). */
+  emConflito?: boolean;
   tema: Tema;
 }) {
   const aparencia = aparenciaClerk(useTemaEfetivo(tema));
+  const barrado = naoConvidado || emConflito;
 
   return (
     <Card className="p-6">
@@ -35,24 +39,27 @@ export function CadastrarUsuario({
         </p>
       </div>
 
-      {naoConvidado ? (
+      {barrado ? (
         <div
           role="alert"
           className="rounded-pote border border-gold/20 bg-gold/8 px-3.5 py-4"
         >
           <p className="text-xs font-bold text-gold">
-            Esse e-mail ainda não tem acesso ao app.
+            {emConflito
+              ? "Esse e-mail já está ligado a outra conta no app."
+              : "Esse e-mail ainda não tem acesso ao app."}
           </p>
           <p className="mt-1.5 text-xs text-dim">
-            Nenhuma conta foi criada. Se você acha que deveria ter acesso, peça
-            um convite.
+            {emConflito
+              ? "Nada foi alterado e os dados continuam guardados. Quem mantém o app precisa religar a conta à mão."
+              : "Nenhuma conta foi criada. Se você acha que deveria ter acesso, peça um convite."}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-4">
             <a
               href={linkSolicitarAcesso()}
               className="font-mono text-2xs font-bold text-text underline underline-offset-4"
             >
-              Solicitar acesso
+              {emConflito ? "Pedir ajuda" : "Solicitar acesso"}
             </a>
             {/* Sem isto o usuário fica num limbo: autenticado no Clerk, sem
                 acesso a nada, e sem caminho para trocar de conta. */}
@@ -75,7 +82,7 @@ export function CadastrarUsuario({
         />
       )}
 
-      {!naoConvidado && (
+      {!barrado && (
         <p className="mt-5 text-center text-xs text-dim">
           Já tem acesso?{" "}
           <Link

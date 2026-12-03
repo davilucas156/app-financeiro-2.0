@@ -60,6 +60,7 @@ export async function criarEClassificar(
     emoji: string;
     poteId: string;
     lancamentoId: string;
+    categoriaVista: string | null;
   },
 ): Promise<ResultadoDeCriarEClassificar> {
   try {
@@ -76,6 +77,7 @@ export async function criarEClassificar(
         tipo: "categoria",
         lancamentoId: entrada.lancamentoId,
         categoriaId: criada.categoria.id,
+        categoriaVista: entrada.categoriaVista,
         // Sem `fonteDaSugestao`: escolher a categoria que você acabou de
         // inventar é a escolha mais manual que existe.
         sempre: false,

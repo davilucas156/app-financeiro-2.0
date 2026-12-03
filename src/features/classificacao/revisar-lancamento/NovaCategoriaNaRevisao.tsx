@@ -32,10 +32,13 @@ import { FormularioDeCategoria } from "@/features/categorias/nomear-categoria/Fo
 export function NovaCategoriaNaRevisao({
   potes,
   lancamentoId,
+  categoriaVista,
 }: {
   potes: PoteNaGestao[];
   /** O lançamento que motivou a criação — ele é classificado no mesmo toque. */
   lancamentoId: string;
+  /** A categoria que a tela mostra nele (`null` = nenhuma). */
+  categoriaVista: string | null;
 }) {
   const [aberto, setAberto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -71,7 +74,11 @@ export function NovaCategoriaNaRevisao({
           comecar(async () => {
             setErro(null);
             try {
-              const r = await criarEUsarAqui({ ...v, lancamentoId });
+              const r = await criarEUsarAqui({
+                ...v,
+                lancamentoId,
+                categoriaVista,
+              });
               if (r.ok) {
                 setAberto(false);
               } else {

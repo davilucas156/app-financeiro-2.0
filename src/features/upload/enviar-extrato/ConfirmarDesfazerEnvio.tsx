@@ -77,7 +77,8 @@ export function ConfirmarDesfazerEnvio({
           {um ? "Veio" : "Vieram"} de {envio.nomeArquivo}, enviado em{" "}
           {envio.enviadoEm}
           {meses ? ` — ${meses}` : ""}. Só {um ? "este some" : "estes somem"} —
-          o que veio de outros arquivos fica. Dá para enviar o mesmo arquivo de
+          o que veio de outros arquivos fica. Se algum era um lado de repasse, o
+          outro lado volta para a revisão. Dá para enviar o mesmo arquivo de
           novo depois.
         </p>
 

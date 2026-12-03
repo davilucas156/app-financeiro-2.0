@@ -5,7 +5,10 @@ import {
   type Regra,
 } from "@/features/classificacao/motor/regras";
 import { pessoaDe } from "@/features/classificacao/motor/pessoa";
-import { textoDoCriterio } from "@/features/classificacao/motor/chaveDaRegra";
+import {
+  chaveDoCriterio,
+  textoDoCriterio,
+} from "@/features/classificacao/motor/chaveDaRegra";
 import { criterioDaCorrecao } from "./criterioDaCorrecao";
 import {
   sugerir,
@@ -31,6 +34,13 @@ export type LancamentoPendente = {
   valorCentavos: number;
   direcao: Direcao;
   data: string;
+  /**
+   * O mês em que o lançamento conta (`transactions.mes_referencia`).
+   *
+   * Não é a data: numa parcela de cartão o mês é o da fatura. A tela o mostra,
+   * e a contagem do "pega junto" só vale dentro dele.
+   */
+  mesReferencia: string;
   origem: Origem;
   parcela: string | null;
   categoriaDoBanco: string | null;
@@ -50,7 +60,7 @@ export type PendenteParaRevisar = LancamentoPendente & {
   pessoa: string | null;
   /** O texto que a regra vai procurar se você responder "sempre" (A2/A3). */
   trecho: string | null;
-  /** Quantos **outros** pendentes deste lote essa regra pegaria junto. */
+  /** Quantos **outros** pendentes do mesmo mês essa regra pegaria junto. */
   pegaJunto: number;
   /**
    * O mesmo número, para a versão da regra que também exige o valor.
@@ -68,8 +78,15 @@ export type PendenteParaRevisar = LancamentoPendente & {
    * toca numa categoria — o que acontece no cliente, depois desta função ter
    * rodado. Então aqui sai o fato, e a comparação é da tela.
    */
-  jaPega: { texto: string; categoriaId: string } | null;
+  jaPega: QuemJaPega | null;
   sugestoes: Sugestao[];
+};
+
+type QuemJaPega = {
+  texto: string;
+  categoriaId: string;
+  /** É o mesmo critério que o "sempre" gravaria (e, portanto, atualizaria)? */
+  mesmaRegra: boolean;
 };
 
 export type ContextoDaRevisao = {
@@ -109,7 +126,7 @@ export function prepararRevisao(
       criterioComValor: criterio
         ? criterioDaCorrecao(p.descricao, p.origem, p.valorCentavos)
         : null,
-      jaPega: acharQuemJaPega(regras, {
+      jaPega: acharQuemJaPega(regras, criterio, {
         descricao: p.descricao,
         valorCentavos: p.valorCentavos,
         direcao: p.direcao,
@@ -146,7 +163,7 @@ type ComCriterio = LancamentoPendente & {
   trecho: string | null;
   criterio: Criterio | null;
   criterioComValor: Criterio | null;
-  jaPega: { texto: string; categoriaId: string } | null;
+  jaPega: QuemJaPega | null;
 };
 
 function semCriterio(p: ComCriterio) {
@@ -167,14 +184,18 @@ function semCriterio(p: ComCriterio) {
  */
 function acharQuemJaPega(
   regras: Regra[],
+  doSempre: Criterio | null,
   alvo: AlvoDaRegra,
-): { texto: string; categoriaId: string } | null {
+): QuemJaPega | null {
   const regra = casarRegra(regras, alvo);
   if (!regra) return null;
 
   return {
     texto: textoDoCriterio(regra.criterio),
     categoriaId: regra.categoriaId,
+    mesmaRegra:
+      doSempre !== null &&
+      chaveDoCriterio(regra.criterio) === chaveDoCriterio(doSempre),
   };
 }
 
@@ -187,6 +208,10 @@ function acharQuemJaPega(
  *
  * Conta só quem **ainda não tem categoria**: um lançamento que já foi
  * classificado não seria pego pela regra nova.
+ *
+ * ⚠ **E só o mesmo mês do alvo.** A fila traz todos os meses, mas o
+ * `aplicarAosIrmaos` só aplica a regra aos do mês do lançamento decidido; a
+ * tela diz "deste mês" e o número precisa ser esse.
  */
 function quantosMaisPega(
   criterio: Criterio,
@@ -203,6 +228,7 @@ function quantosMaisPega(
   return todos.filter(
     (outro) =>
       outro.id !== alvo.id &&
+      outro.mesReferencia === alvo.mesReferencia &&
       !outro.categoriaId &&
       casarRegra([regra], {
         descricao: outro.descricao,

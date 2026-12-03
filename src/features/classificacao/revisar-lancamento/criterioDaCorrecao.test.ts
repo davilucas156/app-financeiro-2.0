@@ -14,6 +14,7 @@ const pendente = (p: Partial<LancamentoPendente>): LancamentoPendente => ({
   valorCentavos: 1500,
   direcao: "saida",
   data: "2026-06-18",
+  mesReferencia: "2026-06",
   origem: "csv_cartao",
   parcela: null,
   categoriaDoBanco: null,

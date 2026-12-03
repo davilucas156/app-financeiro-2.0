@@ -9,6 +9,8 @@ import {
 } from "@/features/upload/ler-arquivo/dialetos";
 import {
   ehPapel,
+  FORMATOS,
+  normalizarNomeDeColuna,
   PAPEIS,
   type Formato,
   type Origem,
@@ -225,15 +227,30 @@ export function comoFormato(id: string, m: MapeamentoSalvo): Formato {
     formatoData: m.formatoData,
     formatoNumero: m.formatoNumero,
     /*
-     * ⚠ **Vazio, e a tela não pergunta** (pendência 8 da spec 11). É a pergunta
-     * que ninguém sabe responder, e a falta dela não produz o desastre do
-     * dinheiro saindo duas vezes: `prepararLancamentos` casa pares que se
-     * anulam **por valor e data**, sem olhar texto, e os dois lados caem em
-     * revisão. Sem configuração o app pergunta; ele não inventa.
+     * ⚠ **A tela não pergunta** (pendência 8 da spec 11). Quem decide é o banco
+     * informado: ver `padroesDoBanco`.
      */
-    padroesDePassagem: [],
+    padroesDePassagem: padroesDoBanco(m.banco, m.origem),
     obrigatorias: PAPEIS_OBRIGATORIOS,
   };
+}
+
+/**
+ * As passagens (pagamento de fatura) de um formato ensinado (T89, D118).
+ *
+ * Os textos são de cada banco. Aplicar os do Inter a outro tirava da conta, sem
+ * volta, uma linha que só se parecia. Mas um formato ensinado **do próprio
+ * Inter** precisa deles, senão o pagamento da fatura conta duas vezes. De
+ * outros bancos o app não conhece os textos: não exclui nada.
+ */
+function padroesDoBanco(
+  banco: string,
+  origem: Formato["origem"],
+): Formato["padroesDePassagem"] {
+  // `\b`: "Banco Internacional" não é o Inter.
+  if (!/\binter\b/.test(normalizarNomeDeColuna(banco))) return [];
+
+  return FORMATOS.find((f) => f.origem === origem)?.padroesDePassagem ?? [];
 }
 
 function texto(v: unknown): string | null {

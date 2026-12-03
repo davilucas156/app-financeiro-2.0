@@ -26,6 +26,8 @@ export type EntradaDaDecisao = {
   tipo: Decisao["tipo"];
   lancamentoId: string;
   categoriaId?: string;
+  /** A categoria que a tela mostra no lançamento. Ver `Decisao`. */
+  categoriaVista: string | null;
   fonteDaSugestao?: FonteDeSugestao;
   /** "Sempre classificar assim" (D5). */
   sempre?: boolean;
@@ -67,13 +69,14 @@ export async function decidir(
     };
   }
 
-  if (resultado.ok) {
-    // A revisão avança sozinha: o que foi decidido some da fila, e o próximo
-    // pendente vira o primeiro. Painel e upload contam pendências.
-    revalidatePath("/revisao");
-    revalidatePath("/dashboard");
-    revalidatePath("/upload");
-  }
+  // A revisão avança sozinha: o que foi decidido some da fila, e o próximo
+  // pendente vira o primeiro. Painel e upload contam pendências.
+  //
+  // ⚠ **Também na recusa** (T111): quem é recusado está olhando uma tela
+  // atrasada, e é isto que a atualiza.
+  revalidatePath("/revisao");
+  revalidatePath("/dashboard");
+  revalidatePath("/upload");
 
   return resultado;
 }
@@ -89,6 +92,9 @@ function montar(e: EntradaDaDecisao): Decisao | null {
   // A entrada vem do cliente e pode ser null, mesmo com o tipo dizendo o contrário.
   if (!e || !ehUuid(e.lancamentoId)) return null;
 
+  const { categoriaVista } = e;
+  if (categoriaVista !== null && !ehUuid(categoriaVista)) return null;
+
   if (e.tipo === "categoria") {
     if (!e.categoriaId || !ehUuid(e.categoriaId)) return null;
 
@@ -100,6 +106,7 @@ function montar(e: EntradaDaDecisao): Decisao | null {
       tipo: "categoria",
       lancamentoId: e.lancamentoId,
       categoriaId: e.categoriaId,
+      categoriaVista,
       // Rótulo desconhecido vira `undefined`: aceitar texto qualquer encheria a
       // procedência de valor inventado. O serviço decide sugestão vs. manual.
       fonteDaSugestao,
@@ -109,7 +116,7 @@ function montar(e: EntradaDaDecisao): Decisao | null {
   }
 
   if (e.tipo === "fora-do-calculo" || e.tipo === "confirmar") {
-    return { tipo: e.tipo, lancamentoId: e.lancamentoId };
+    return { tipo: e.tipo, lancamentoId: e.lancamentoId, categoriaVista };
   }
 
   return null;

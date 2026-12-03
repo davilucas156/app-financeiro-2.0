@@ -54,5 +54,9 @@ export async function lancamentosDoAjuste(
       ),
     );
 
-  return travar ? await consulta.for("update") : await consulta;
+  // Travando, sempre na ordem do id: duas transações que pegam as mesmas linhas
+  // em ordens diferentes se travam (T26).
+  return travar
+    ? await consulta.orderBy(transactions.id).for("update")
+    : await consulta;
 }

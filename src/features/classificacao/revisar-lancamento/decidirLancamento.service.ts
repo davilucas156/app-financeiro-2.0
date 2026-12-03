@@ -14,11 +14,13 @@ import { statusDoValor } from "@/features/classificacao/motor/valorAlto";
 import { pessoaDe } from "@/features/classificacao/motor/pessoa";
 import {
   casarRegra,
+  type AlvoDaRegra,
   type Criterio,
 } from "@/features/classificacao/motor/regras";
 import type { FonteDeSugestao } from "@/features/classificacao/motor/sugestoes";
 import { chaveDoCriterio } from "@/features/classificacao/motor/chaveDaRegra";
 import { criterioDaCorrecao } from "./criterioDaCorrecao";
+import { prioridadeParaVencer } from "./prioridadeParaVencer";
 
 /**
  * Gravar a decisão da revisão (tarefa D4).
@@ -32,7 +34,13 @@ import { criterioDaCorrecao } from "./criterioDaCorrecao";
  * `decision_undo`, na mesma transação — é o que o "Voltar" restaura.
  */
 
-export type Decisao =
+export type Decisao = {
+  /**
+   * A categoria que a tela mostrava no lançamento (`null` = nenhuma). Se o
+   * banco tiver outra, a decisão é de uma aba velha e é recusada (T111).
+   */
+  categoriaVista?: string | null;
+} & (
   | {
       tipo: "categoria";
       lancamentoId: string;
@@ -67,7 +75,8 @@ export type Decisao =
     }
   | { tipo: "fora-do-calculo"; lancamentoId: string }
   /** O valor alto que uma regra classificou: você confirmou que está certo. */
-  | { tipo: "confirmar"; lancamentoId: string };
+  | { tipo: "confirmar"; lancamentoId: string }
+);
 
 export type ResultadoDaDecisao =
   | { ok: true; regraCriada?: boolean; irmaos?: number }
@@ -90,6 +99,9 @@ const NAO_ENCONTRADO =
  */
 const JA_ESTA_NESSA_CATEGORIA =
   "Esse lançamento já está nessa categoria. Nada foi alterado.";
+
+const MUDOU_EM_OUTRO_LUGAR =
+  "Esse lançamento mudou depois que a tela foi aberta. Nada foi alterado — confira e decida de novo.";
 
 const MOTIVO_EXCLUIDO = "você marcou como fora do cálculo";
 
@@ -221,6 +233,7 @@ export async function decidirNaTransacao(
       descricao: transactions.descricaoOriginal,
       valorCentavos: transactions.valorCentavos,
       origem: transactions.origem,
+      direcao: transactions.direcao,
       mesReferencia: transactions.mesReferencia,
       categoriaId: transactions.categoriaId,
       classificadoPor: transactions.classificadoPor,
@@ -274,6 +287,15 @@ export async function decidirNaTransacao(
     return { ok: false, erro: NAO_ENCONTRADO };
   }
 
+  // Vale para os três tipos. No "está certo" é o que impede confirmar uma
+  // categoria que a pessoa não viu (um ajuste em lote mantém a pendência).
+  if (
+    decisao.categoriaVista !== undefined &&
+    antes.categoriaId !== decisao.categoriaVista
+  ) {
+    return { ok: false, erro: MUDOU_EM_OUTRO_LUGAR };
+  }
+
   await tx
     .update(transactions)
     .set(alteracao)
@@ -303,6 +325,13 @@ export async function decidirNaTransacao(
         userId,
         criterio,
         categoriaId: decisao.categoriaId,
+      });
+
+      await passarNaFrente(tx, userId, regraId, {
+        descricao: antes.descricao,
+        valorCentavos: antes.valorCentavos,
+        direcao: antes.direcao,
+        pessoa: pessoaDe(antes.descricao),
       });
 
       irmaos = await aplicarAosIrmaos(tx, {
@@ -428,6 +457,37 @@ async function gravarRegra(
   return regra.id;
 }
 
+/** Faz a regra recém-gravada valer no lançamento que a motivou (T156). */
+async function passarNaFrente(
+  tx: TransacaoDoBanco,
+  userId: string,
+  regraId: string,
+  alvo: AlvoDaRegra,
+): Promise<void> {
+  const regras = await tx
+    .select({
+      id: classificationRules.id,
+      criterio: classificationRules.criterio,
+      categoriaId: classificationRules.categoriaId,
+      prioridade: classificationRules.prioridade,
+    })
+    .from(classificationRules)
+    .where(eq(classificationRules.userId, userId));
+
+  const prioridade = prioridadeParaVencer(regras, regraId, alvo);
+  if (prioridade === null) return;
+
+  await tx
+    .update(classificationRules)
+    .set({ prioridade })
+    .where(
+      and(
+        eq(classificationRules.id, regraId),
+        eq(classificationRules.userId, userId),
+      ),
+    );
+}
+
 /**
  * Aplica a regra nova aos outros pendentes do mesmo mês.
  *
@@ -486,6 +546,23 @@ async function aplicarAosIrmaos(
   );
 
   if (pegos.length === 0) return 0;
+
+  // Trava na ordem do id antes de gravar: os `update` abaixo vão por grupo, e
+  // a ordem deles não é a que as outras gravações em bloco usam (T144).
+  await tx
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, dados.userId),
+        inArray(
+          transactions.id,
+          pegos.map((p) => p.id),
+        ),
+      ),
+    )
+    .orderBy(transactions.id)
+    .for("update");
 
   // Quantos o `update` de fato gravou — pode ser menos que `pegos`.
   let gravados = 0;

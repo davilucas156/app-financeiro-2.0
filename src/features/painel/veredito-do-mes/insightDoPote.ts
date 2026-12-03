@@ -133,7 +133,14 @@ function categoriaDominante(pote: PoteNoInsight): string | null {
    * tela não pode dizer "tudo" enquanto sobrar dinheiro em outra categoria.
    */
   if (maior.totalCentavos >= pote.totalCentavos) {
-    return `tudo em ${maior.nome}`;
+    /*
+     * A maior só passa do total quando alguma categoria é negativa. Se outra
+     * ainda for positiva, nem "tudo" nem porcentagem são verdade: cala.
+     */
+    const haOutra = pote.categorias.some(
+      (c) => c !== maior && c.totalCentavos > 0,
+    );
+    return haOutra ? null : `tudo em ${maior.nome}`;
   }
 
   return `${maior.nome} é ${Math.min(99, Math.round(fracao * 100))}% dele`;

@@ -1,10 +1,6 @@
 import { createHash } from "node:crypto";
 import type { StatusDoLancamento } from "@/db/schema";
-import {
-  FORMATOS,
-  type Formato,
-  type Origem,
-} from "@/features/upload/ler-arquivo/formatos";
+import type { Formato, Origem } from "@/features/upload/ler-arquivo/formatos";
 import type { Lancamento } from "@/features/upload/ler-arquivo/lancamentos";
 import { ehTransferenciaPropria } from "@/features/upload/ler-arquivo/transferenciaPropria";
 import { semAcento } from "@/lib/semAcento";
@@ -68,6 +64,11 @@ export type LancamentoPreparado = Lancamento & {
 
 export type EntradaDeArquivo = {
   origem: Origem;
+  /**
+   * O formato **reconhecido**, de onde saem as passagens. Ausente = nenhuma:
+   * sem saber de que banco é, nada sai da conta por causa do texto (T89).
+   */
+  formato?: Pick<Formato, "padroesDePassagem">;
   lancamentos: Lancamento[];
 };
 
@@ -128,6 +129,15 @@ export function normalizarDescricao(descricao: string): string {
  * `…|1` e `…|2` e as duas entram; o mesmo arquivo reenviado gera exatamente as
  * mesmas impressões e colide.
  *
+ * ⚠ **A parcela faz parte da chave (D116).** A fatura traz, em toda parcela, a
+ * data da **compra original**: a `2/12` chega com a mesma data, a mesma
+ * descrição e o mesmo valor da `1/12`. Sem a parcela na chave, o banco
+ * descartava da `2/12` em diante como se fosse repetição, sem aviso. Ela entra
+ * **só quando existe**, e no fim da chave, para não mudar a impressão de nada
+ * que não seja parcelado. As parcelas gravadas antes foram migradas por
+ * `scripts/migrar-impressao-das-parcelas.mjs`, que repete esta chave — os dois
+ * têm um teste de paridade.
+ *
  * **Hash e não texto legível:** a coluna é indexada e única, e descrição de
  * banco não tem tamanho garantido — o índice btree do Postgres tem limite por
  * entrada. SHA-256 em hexadecimal é sempre 64 caracteres.
@@ -144,6 +154,9 @@ export function impressaoDigital(
     String(l.valorCentavos),
     normalizarDescricao(l.descricao),
     String(ocorrencia),
+    // Só quando existe, e no fim: sem parcela a chave é a de sempre, e as
+    // impressões já gravadas continuam valendo (D116).
+    ...(l.parcela === null ? [] : [l.parcela]),
   ].join("|");
 
   return createHash("sha256").update(chave, "utf8").digest("hex");
@@ -171,17 +184,19 @@ export function prepararLancamentos(
 ): LancamentoPreparado[] {
   const preparados: LancamentoPreparado[] = [];
 
-  for (const { origem, lancamentos } of entradas) {
-    const formato = FORMATOS.find((f) => f.origem === origem);
+  for (const { origem, formato, lancamentos } of entradas) {
     // Conta quantas vezes cada linha idêntica já apareceu neste arquivo.
     const vistos = new Map<string, number>();
 
     for (const l of lancamentos) {
+      // A parcela entra na contagem: `2/12` e `3/12` de mesma data, valor e
+      // descrição são lançamentos diferentes, e não a mesma linha repetida.
       const semOcorrencia = [
         l.data,
         l.direcao,
         l.valorCentavos,
         normalizarDescricao(l.descricao),
+        l.parcela ?? "",
       ].join("|");
 
       const ocorrencia = (vistos.get(semOcorrencia) ?? 0) + 1;
@@ -253,7 +268,10 @@ function livresParaPar(
   );
 }
 
-function acharPassagem(l: Lancamento, formato?: Formato): string | null {
+function acharPassagem(
+  l: Lancamento,
+  formato: EntradaDeArquivo["formato"],
+): string | null {
   if (!formato) return null;
 
   const descricao = normalizarDescricao(l.descricao);
@@ -313,15 +331,21 @@ function marcarParesQueSeAnulam(
   // ganha marca nenhuma.
   const consumidos = new Set<LancamentoPreparado>();
 
+  // Só se compara quem tem o mesmo valor: varrer a lista inteira para cada
+  // linha ficava quadrático num arquivo grande (T94). A ordem se mantém.
+  const porValor = agruparPorValor(
+    lista.map((_, i) => i),
+    (i) => lista[i],
+  );
+
   for (let i = 0; i < lista.length; i++) {
     if (usados.has(i) || !elegivel(lista[i])) continue;
 
     let melhor = -1;
     let menorDistancia = Infinity;
 
-    for (let j = i + 1; j < lista.length; j++) {
-      if (usados.has(j) || !elegivel(lista[j])) continue;
-      if (lista[j].valorCentavos !== lista[i].valorCentavos) continue;
+    for (const j of porValor.get(lista[i].valorCentavos) ?? []) {
+      if (j <= i || usados.has(j) || !elegivel(lista[j])) continue;
       if (lista[j].direcao === lista[i].direcao) continue;
 
       const distancia = distanciaEmDias(lista[i].data, lista[j].data);
@@ -435,6 +459,7 @@ function marcarParesComOBanco(
   // Cada lançamento gravado fecha um par só. Sem isto, três Pix de R$ 100 no
   // arquivo novo apontariam todos para o mesmo do mês passado.
   const usados = new Set<string>();
+  const porValor = agruparPorValor(livres, (s) => s);
 
   for (const novo of lista) {
     if (!elegivel(novo) || consumidos.has(novo)) continue;
@@ -442,9 +467,8 @@ function marcarParesComOBanco(
     let melhor: LancamentoSalvo | null = null;
     let menorDistancia = Infinity;
 
-    for (const antigo of livres) {
+    for (const antigo of porValor.get(novo.valorCentavos) ?? []) {
       if (usados.has(antigo.impressao)) continue;
-      if (antigo.valorCentavos !== novo.valorCentavos) continue;
       if (antigo.direcao === novo.direcao) continue;
 
       const distancia = distanciaEmDias(novo.data, antigo.data);
@@ -477,6 +501,24 @@ function marcarParesComOBanco(
 
     marcarPar(novo, melhor);
   }
+}
+
+/** Os itens separados por valor, cada grupo na ordem em que chegou. */
+function agruparPorValor<T>(
+  itens: T[],
+  de: (item: T) => { valorCentavos: number },
+): Map<number, T[]> {
+  const grupos = new Map<number, T[]>();
+
+  for (const item of itens) {
+    const { valorCentavos } = de(item);
+    const grupo = grupos.get(valorCentavos);
+
+    if (grupo) grupo.push(item);
+    else grupos.set(valorCentavos, [item]);
+  }
+
+  return grupos;
 }
 
 function elegivel(l: LancamentoPreparado): boolean {

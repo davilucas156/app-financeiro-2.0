@@ -180,7 +180,11 @@ function Revisando({
 
         <div className="flex-1">
           <AcaoDeDecidir
-            entrada={{ tipo: "fora-do-calculo", lancamentoId: atual.id }}
+            entrada={{
+              tipo: "fora-do-calculo",
+              lancamentoId: atual.id,
+              categoriaVista: atual.categoriaId,
+            }}
             className="inline-flex min-h-11 w-full items-center justify-center rounded-card border border-border2 bg-card px-3 text-xs font-bold text-text hover:bg-card2"
           >
             Fora do cálculo
@@ -204,6 +208,7 @@ function Revisando({
       {escolhida ? (
         <PerguntaDeRegra
           lancamentoId={atual.id}
+          categoriaVista={atual.categoriaId}
           categoria={escolhida.categoria}
           fonteDaSugestao={escolhida.fonte}
           trecho={atual.trecho}
@@ -249,7 +254,11 @@ function Revisando({
 
             <div className="mt-4">
               <AcaoDeDecidir
-                entrada={{ tipo: "confirmar", lancamentoId: atual.id }}
+                entrada={{
+                  tipo: "confirmar",
+                  lancamentoId: atual.id,
+                  categoriaVista: atual.categoriaId,
+                }}
                 className="inline-flex min-h-11 w-full items-center justify-center rounded-card bg-primary px-5 text-sm font-bold text-bg hover:bg-orange"
               >
                 Está certo
@@ -265,7 +274,11 @@ function Revisando({
             semResultado={SEM_RESULTADO_NA_REVISAO}
             aoEscolher={(categoria) => setEscolhida({ categoria })}
             rodape={
-              <NovaCategoriaNaRevisao potes={potes} lancamentoId={atual.id} />
+              <NovaCategoriaNaRevisao
+                potes={potes}
+                lancamentoId={atual.id}
+                categoriaVista={atual.categoriaId}
+              />
             }
           />
         </>
@@ -285,7 +298,11 @@ function Revisando({
             semResultado={SEM_RESULTADO_NA_REVISAO}
             aoEscolher={(categoria) => setEscolhida({ categoria })}
             rodape={
-              <NovaCategoriaNaRevisao potes={potes} lancamentoId={atual.id} />
+              <NovaCategoriaNaRevisao
+                potes={potes}
+                lancamentoId={atual.id}
+                categoriaVista={null}
+              />
             }
           />
         </>

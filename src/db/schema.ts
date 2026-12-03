@@ -957,11 +957,11 @@ export const userFormats = pgTable(
     /**
      * Descrições que não são gasto nem receita — pagamento de fatura e afins.
      *
-     * ⚠ **Nasce vazio, e a tela não pergunta** (pendência 8 da spec 11). É a
-     * pergunta que ninguém sabe responder, e a falta dela não produz o desastre:
-     * `prepararLancamentos` casa pares que se anulam **por valor e data**, sem
-     * olhar texto, e os dois lados caem em revisão. Sem configuração o app
-     * pergunta; ele não inventa.
+     * ⚠ **Nasce vazio, e a tela não pergunta** (pendência 8 da spec 11). A
+     * leitura **não usa esta coluna**: `comoFormato` decide pelo banco
+     * informado (`padroesDoBanco`, T89). Só o Inter tem textos conhecidos; nos
+     * outros, `prepararLancamentos` ainda casa pares que se anulam por valor e
+     * data, e os dois lados caem em revisão.
      */
     padroesDePassagem: jsonb("padroes_de_passagem")
       .$type<{ padrao: string; motivo: string }[]>()

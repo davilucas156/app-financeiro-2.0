@@ -4,6 +4,7 @@ import { verifyWebhook } from "@clerk/nextjs/webhooks";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { users } from "@/db/schema";
+import { extrairDados } from "./extrairDados";
 import {
   comoIdDeWebhookVerificado,
   salvarUsuario,
@@ -49,38 +50,6 @@ export async function verificarWebhookDoClerk(
 ): Promise<EventoClerkVerificado> {
   const evento = await verifyWebhook(req);
   return { tipo: evento.type, dados: evento.data } as EventoClerkVerificado;
-}
-
-/** O que `extrairDados` consegue ler do payload, antes de ir para o banco. */
-type DadosBrutos = { id: string; email: string | null; nome: string | null };
-
-/** Extrai o que interessa do payload do Clerk, sem confiar no formato. */
-export function extrairDados(data: unknown): DadosBrutos | null {
-  if (typeof data !== "object" || data === null) return null;
-  const d = data as Record<string, unknown>;
-  if (typeof d.id !== "string" || !d.id) return null;
-
-  const emails = Array.isArray(d.email_addresses) ? d.email_addresses : [];
-  const principal =
-    emails.find(
-      (e) =>
-        typeof e === "object" &&
-        e !== null &&
-        (e as Record<string, unknown>).id === d.primary_email_address_id,
-    ) ?? emails[0];
-
-  const email =
-    typeof principal === "object" && principal !== null
-      ? (((principal as Record<string, unknown>).email_address as string) ??
-        null)
-      : null;
-
-  const nome =
-    [d.first_name, d.last_name]
-      .filter((p): p is string => typeof p === "string" && p.length > 0)
-      .join(" ") || null;
-
-  return { id: d.id, email: email ?? null, nome };
 }
 
 export async function sincronizarUsuario(

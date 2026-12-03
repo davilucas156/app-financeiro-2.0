@@ -60,3 +60,6 @@ next-env.d.ts
 # `git add .` na pasta que guarda a saida deles.
 scripts/reconstruir-extratos.mjs
 extratos-reconstruidos/
+
+# backup gerado pelo script de migração da impressão das parcelas
+/backup-impressao-das-parcelas-*.json

@@ -10,6 +10,7 @@ import type { Lancamento } from "./lancamentos";
 import { paraLancamentos } from "./lancamentos";
 import { reconhecer, type Reconhecimento } from "./reconhecer";
 import { EXTRATO_INTER, FATURA_INTER } from "./amostras";
+import { FORMATOS } from "./formatos";
 
 const bytes = (t: string) => new TextEncoder().encode(t);
 
@@ -32,6 +33,7 @@ function deArquivo(texto: string): EntradaDeArquivo {
   const pronto = r as Extract<Reconhecimento, { ok: true }>;
   return {
     origem: pronto.formato.origem,
+    formato: pronto.formato,
     lancamentos: paraLancamentos(pronto).lancamentos,
   };
 }
@@ -145,6 +147,84 @@ describe("ocorrência — o que salva a pendência 2", () => {
       },
     ]);
     expect(new Set(tres.map((l) => l.impressao)).size).toBe(3);
+  });
+});
+
+describe("parcela na impressão (D116)", () => {
+  // O que o banco faz: toda parcela traz a data da compra original.
+  const parcela = (p: string, resto: Partial<Lancamento> = {}) =>
+    lancamento({
+      data: "2026-03-19",
+      descricao: "VINDI *INVESTIDOR10",
+      valorCentavos: 1990,
+      parcela: p,
+      ...resto,
+    });
+
+  it("a 2/12 não colide com a 1/12 de mesma data, valor e descrição", () => {
+    // Era assim que o banco descartava as parcelas seguintes, sem aviso.
+    expect(impressaoDigital("csv_cartao", parcela("1/12"), 1)).not.toBe(
+      impressaoDigital("csv_cartao", parcela("2/12"), 1),
+    );
+  });
+
+  it("fatura de meses diferentes dá impressões diferentes para a mesma compra", () => {
+    const julho = prepararLancamentos([
+      { origem: "csv_cartao", lancamentos: [parcela("4/12")] },
+    ]);
+    const agosto = prepararLancamentos([
+      { origem: "csv_cartao", lancamentos: [parcela("5/12")] },
+    ]);
+
+    expect(julho[0].impressao).not.toBe(agosto[0].impressao);
+  });
+
+  it("reenviar a mesma fatura continua colidindo com ela mesma", () => {
+    const um = prepararLancamentos([
+      { origem: "csv_cartao", lancamentos: [parcela("4/12")] },
+    ]);
+    const outro = prepararLancamentos([
+      { origem: "csv_cartao", lancamentos: [parcela("4/12")] },
+    ]);
+
+    expect(outro[0].impressao).toBe(um[0].impressao);
+  });
+
+  it("parcelas diferentes no mesmo arquivo contam a ocorrência cada uma", () => {
+    const [a, b] = prepararLancamentos([
+      {
+        origem: "csv_cartao",
+        lancamentos: [parcela("1/12"), parcela("2/12")],
+      },
+    ]);
+
+    // Cada uma é a primeira da sua parcela: reenviar um arquivo que só tenha a
+    // 2/12 tem de gerar a mesma impressão que esta.
+    const [so2] = prepararLancamentos([
+      { origem: "csv_cartao", lancamentos: [parcela("2/12")] },
+    ]);
+
+    expect(a.impressao).not.toBe(b.impressao);
+    expect(so2.impressao).toBe(b.impressao);
+  });
+
+  it("duas linhas idênticas da mesma parcela continuam sendo duas", () => {
+    const [a, b] = prepararLancamentos([
+      {
+        origem: "csv_cartao",
+        lancamentos: [parcela("3/12"), parcela("3/12")],
+      },
+    ]);
+
+    expect(a.impressao).not.toBe(b.impressao);
+  });
+
+  it("sem parcela a chave é a de sempre: o que já está gravado continua valendo", () => {
+    // Vetor fixo, calculado com a chave de antes da D116. Se isto mudar, toda
+    // impressão gravada deixa de bater e reenviar um arquivo duplica tudo.
+    expect(impressaoDigital("csv_conta", lancamento(), 1)).toBe(
+      "2bca7d5ad31ed887efd7e6f2db993a6347728961222a4cbe2d57617865b8543b",
+    );
   });
 });
 
@@ -679,6 +759,19 @@ describe("par com o que já está gravado", () => {
     expect(lista[0].parDe).toBe(lista[1].impressao);
   });
 
+  it("⚠ sem o formato reconhecido, o texto não tira nada da conta (T89)", () => {
+    // Um banco ensinado com uma linha que só se parece com a do Inter.
+    const [l] = prepararLancamentos([
+      {
+        origem: "csv_cartao",
+        formato: { padroesDePassagem: [] },
+        lancamentos: [lancamento({ descricao: "PAGAMENTO ON LINE" })],
+      },
+    ]);
+
+    expect(l.marcacao).toBe("normal");
+  });
+
   it("o que já é passagem reconhecida não vira par", () => {
     // Pagamento de fatura já está decidido; casar ele com outra coisa pediria
     // uma decisão sobre algo decidido.
@@ -686,6 +779,7 @@ describe("par com o que já está gravado", () => {
       [
         {
           origem: "csv_conta",
+          formato: FORMATOS[0],
           lancamentos: [
             lancamento({
               data: "2026-06-02",

@@ -68,6 +68,7 @@ export function TrocarCategoria({
           tipo: "categoria",
           lancamentoId: lancamento.id,
           categoriaId: categoria.id,
+          categoriaVista: lancamento.categoriaId,
         });
 
         if (!r.ok) {

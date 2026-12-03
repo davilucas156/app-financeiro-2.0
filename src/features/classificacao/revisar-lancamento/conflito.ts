@@ -28,10 +28,10 @@ import type { CategoriaEscolhivel } from "./categorias";
  * olha `.ts`.
  */
 export function acharConflito(
-  jaPega: { texto: string; categoriaId: string } | null,
+  jaPega: { texto: string; categoriaId: string; mesmaRegra: boolean } | null,
   escolhidaId: string,
   catalogo: Map<string, CategoriaEscolhivel>,
-): { texto: string; categoria: string } | null {
+): { texto: string; categoria: string; mesmaRegra: boolean } | null {
   if (!jaPega || jaPega.categoriaId === escolhidaId) return null;
 
   const destino = catalogo.get(jaPega.categoriaId);
@@ -40,5 +40,6 @@ export function acharConflito(
   return {
     texto: jaPega.texto,
     categoria: `${destino.emoji} ${destino.nome}`,
+    mesmaRegra: jaPega.mesmaRegra,
   };
 }

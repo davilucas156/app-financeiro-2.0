@@ -86,6 +86,12 @@ describe("a legenda embaixo da barra", () => {
     expect(legendaDoPote("negativo", p, 0)).toBe("devolveram mais do que saiu");
   });
 
+  it("⚠ negativo num pote de renda diz o contrário", () => {
+    expect(legendaDoPote("negativo", { ...p, tipo: "renda" }, null)).toBe(
+      "saiu mais do que entrou",
+    );
+  });
+
   it("normal e estourado mostram a fração da meta", () => {
     expect(legendaDoPote("normal", p, 0.4)).toBe("40% da meta");
     expect(legendaDoPote("estourado", p, 1.25)).toBe("125% da meta");

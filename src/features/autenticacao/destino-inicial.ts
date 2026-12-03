@@ -1,6 +1,9 @@
 import "server-only";
 import { auth } from "@clerk/nextjs/server";
-import { obterUsuarioAtual } from "@/features/autenticacao/garantir-usuario/garantirUsuario.service";
+import {
+  emailEstaEmUso,
+  obterUsuarioAtual,
+} from "@/features/autenticacao/garantir-usuario/garantirUsuario.service";
 import { destinoDoUsuario } from "@/features/autenticacao/destinoDoUsuario";
 import type { DestinoInicial } from "@/features/autenticacao/rotas-de-acesso";
 
@@ -42,5 +45,5 @@ export async function destinoInicial(): Promise<DestinoInicial> {
   // `/cadastrar?acesso=negado`.
   const { userId } = await auth();
 
-  return destinoDoUsuario(null, Boolean(userId));
+  return destinoDoUsuario(null, Boolean(userId), await emailEstaEmUso());
 }

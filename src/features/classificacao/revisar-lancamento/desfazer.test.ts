@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   aindaComoADecisaoDeixou,
+  podeVoltar,
   avisoDoVoltar,
   restaurar,
   rumoDoDesfazer,
@@ -146,7 +147,41 @@ describe("o que o Voltar grava", () => {
   });
 });
 
+describe("o que o botão recebe (T111)", () => {
+  const decidido = new Date("2026-06-10T12:00:00Z");
+  const linha = {
+    transactionId: "t1",
+    descricao: "PADARIA",
+    regraCriada: false,
+    irmaos: 0,
+    decididoEm: decidido,
+    statusDepois: "importado" as const,
+    classificadoEm: decidido,
+    status: "importado" as const,
+    tiradoPorVoceEm: null,
+  };
+
+  it("lançamento como a decisão deixou: acende, sem as colunas internas", () => {
+    expect(podeVoltar(linha)).toEqual({
+      transactionId: "t1",
+      descricao: "PADARIA",
+      regraCriada: false,
+      irmaos: 0,
+    });
+  });
+
+  it("mexido depois, ou sem sombra: apagado", () => {
+    expect(podeVoltar({ ...linha, status: "excluido" })).toBeNull();
+    expect(podeVoltar(undefined)).toBeNull();
+  });
+
+  it("sombra com uma coluna e sem a outra é recusada", () => {
+    expect(podeVoltar({ ...linha, statusDepois: null })).toBeNull();
+  });
+});
+
 const sombra = (extra: Partial<PodeVoltar> = {}): PodeVoltar => ({
+  transactionId: "t1",
   descricao: "PADARIA CEU AZUL BETIM BRA",
   regraCriada: false,
   irmaos: 0,

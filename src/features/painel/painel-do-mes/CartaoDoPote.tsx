@@ -65,7 +65,12 @@ export function CartaoDoPote({
   });
 
   const estado = estadoDoPote(pote, meta.metaCentavos);
-  const cor = CORES[estado];
+  // Na renda, negativo não é boa notícia (pode ser classificação errada):
+  // sem o verde do reembolso.
+  const cor =
+    estado === "negativo" && pote.tipo === "renda"
+      ? CORES["sem-meta"]
+      : CORES[estado];
 
   return (
     /*

@@ -3,6 +3,8 @@ import {
   ACCEPT_DO_INPUT,
   EXTENSOES_ACEITAS,
   LIMITE_EM_TEXTO,
+  MAXIMO_DE_LANCAMENTOS,
+  recusarPorQuantidade,
   TAMANHO_MAXIMO,
   formatarTamanho,
   recusar,
@@ -92,5 +94,14 @@ describe("recusar", () => {
 
   it("um nome que é só a extensão passa", () => {
     expect(recusar(arquivo(".csv", 1000))).toBeNull();
+  });
+});
+
+describe("o teto de lançamentos por arquivo (T94)", () => {
+  it("no limite passa; um acima é recusado com os dois números", () => {
+    expect(recusarPorQuantidade(MAXIMO_DE_LANCAMENTOS)).toBeNull();
+    expect(recusarPorQuantidade(MAXIMO_DE_LANCAMENTOS + 1)).toContain(
+      "tem 10.001 lançamentos, e o limite é 10.000",
+    );
   });
 });

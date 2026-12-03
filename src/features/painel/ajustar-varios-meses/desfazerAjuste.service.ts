@@ -129,6 +129,7 @@ export async function desfazerAjuste(
       .where(
         and(eq(transactions.userId, userId), inArray(transactions.id, ids)),
       )
+      .orderBy(transactions.id)
       .for("update");
 
     // Antes da guarda porque a frase é outra: sumir não é ter sido mexido.

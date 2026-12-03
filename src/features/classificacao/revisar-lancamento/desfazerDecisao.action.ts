@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { garantirUsuario } from "@/features/autenticacao/garantir-usuario/garantirUsuario.service";
+import { ehUuid } from "@/lib/uuid";
 import {
   desfazerDecisao,
   type ResultadoDoDesfazer,
@@ -10,20 +11,26 @@ import {
 /**
  * O que o "Voltar" chama (tarefa D6).
  *
- * ⚠ **Sem parâmetro nenhum, e isso é a proteção.** O cliente não escolhe o que
- * desfazer — ele pede "desfaça", e o que volta sai da sombra que o servidor
- * gravou sob o `user_id` da sessão. Não há id do navegador para conferir
- * porque não há id do navegador.
+ * ⚠ **O cliente não escolhe o que desfazer.** O que volta sai da sombra que o
+ * servidor gravou sob o `user_id` da sessão. O id que vem da tela só serve para
+ * recusar quando a sombra já é de outro lançamento (T111): o botão prometia um
+ * e reabriria outro.
  */
-export async function desfazer(): Promise<ResultadoDoDesfazer> {
+export async function desfazer(
+  transactionIdVisto: string,
+): Promise<ResultadoDoDesfazer> {
   const usuario = await garantirUsuario();
+
+  if (!ehUuid(transactionIdVisto)) {
+    return { ok: false, erro: "Não entendi esse pedido. Recarregue a tela." };
+  }
 
   let resultado: ResultadoDoDesfazer;
 
   // Só a gravação no `try`: uma falha depois dela não pode dizer "nada foi
   // alterado".
   try {
-    resultado = await desfazerDecisao(usuario.id);
+    resultado = await desfazerDecisao(usuario.id, transactionIdVisto);
   } catch (erro) {
     console.error("[revisao] falha ao desfazer a decisão", erro);
     return {

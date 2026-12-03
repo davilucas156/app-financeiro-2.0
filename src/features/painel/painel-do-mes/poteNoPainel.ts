@@ -17,7 +17,7 @@ import type { PoteNoPainel } from "./painelDoMes.types";
  * | | O que aconteceu |
  * |---|---|
  * | `vazio` | Nada caiu aqui |
- * | `negativo` | Reembolso maior que o gasto |
+ * | `negativo` | Num pote de gasto, reembolso maior que o gasto; num de renda, saiu mais do que entrou |
  * | `normal` com zero | A soma deu zero com lançamento na lista: entrou e saiu o mesmo, ou é transferência sua, que não abate |
  *
  * A ordem das perguntas importa: **vazio vem antes de tudo**, porque um pote
@@ -61,7 +61,10 @@ export function legendaDoPote(
     case "sem-meta":
       return pote.observacao ?? "sem meta";
     case "negativo":
-      return "devolveram mais do que saiu";
+      // O total vem orientado pelo tipo: negativo na renda é o contrário.
+      return pote.tipo === "renda"
+        ? "saiu mais do que entrou"
+        : "devolveram mais do que saiu";
     default:
       // Em `normal` e `estourado` há meta; sem fração, ela é zero.
       return fracao === null

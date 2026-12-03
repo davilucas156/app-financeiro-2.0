@@ -109,6 +109,38 @@ describe("a categoria que domina", () => {
     expect(r).not.toContain("tudo em");
   });
 
+  it("⚠ categoria negativa não deixa dizer 'tudo' havendo outra positiva", () => {
+    // +100, +80 e -90 somam 90: a maior passa do total, mas há 80 em outra.
+    const r = insightDoPote(
+      pote({
+        totalCentavos: 9_000,
+        categorias: [
+          { nome: "Gasolina", totalCentavos: 10_000 },
+          { nome: "Ônibus", totalCentavos: 8_000 },
+          { nome: "Oficina", totalCentavos: -9_000 },
+        ],
+      }),
+      { metaCentavos: 9_000 },
+    );
+
+    expect(r).toBe("Fechou exatamente na meta");
+  });
+
+  it("só uma positiva e um estorno em outra continua 'tudo em'", () => {
+    const r = insightDoPote(
+      pote({
+        totalCentavos: 9_000,
+        categorias: [
+          { nome: "Gasolina", totalCentavos: 10_000 },
+          { nome: "Oficina", totalCentavos: -1_000 },
+        ],
+      }),
+      { metaCentavos: 9_000 },
+    );
+
+    expect(r).toBe("Fechou exatamente na meta · tudo em Gasolina");
+  });
+
   it("empate fica com a primeira", () => {
     // A frase não pode oscilar entre dois renders da mesma tela.
     const r = insightDoPote(

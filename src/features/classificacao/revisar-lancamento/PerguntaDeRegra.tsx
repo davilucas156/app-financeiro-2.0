@@ -54,6 +54,7 @@ import { decidir } from "./decidirLancamento.action";
  */
 export function PerguntaDeRegra({
   lancamentoId,
+  categoriaVista,
   categoria,
   fonteDaSugestao,
   trecho,
@@ -64,6 +65,8 @@ export function PerguntaDeRegra({
   aoCancelar,
 }: {
   lancamentoId: string;
+  /** A categoria que a tela mostra no lançamento (`null` = nenhuma). */
+  categoriaVista: string | null;
   categoria: CategoriaEscolhivel;
   fonteDaSugestao?: FonteDeSugestao;
   trecho: string | null;
@@ -75,7 +78,12 @@ export function PerguntaDeRegra({
    * nome de onde ela manda. `null` no caso normal, e aí a pergunta continua
    * exatamente como sempre foi.
    */
-  conflito: { texto: string; categoria: string } | null;
+  conflito: {
+    texto: string;
+    categoria: string;
+    /** "Sempre" altera essa mesma regra, ou cria outra que passa na frente? */
+    mesmaRegra: boolean;
+  } | null;
   aoCancelar: () => void;
 }) {
   const [gravando, iniciar] = useTransition();
@@ -89,6 +97,7 @@ export function PerguntaDeRegra({
           tipo: "categoria",
           lancamentoId,
           categoriaId: categoria.id,
+          categoriaVista,
           fonteDaSugestao,
           sempre,
           comValor,
@@ -157,9 +166,12 @@ export function PerguntaDeRegra({
                   {conflito.categoria}
                 </strong>
                 . Responder{" "}
-                <strong className="font-bold text-text">sempre</strong> troca o
-                destino dela — ou você guarda este valor como exceção e o resto
-                continua indo para lá.
+                <strong className="font-bold text-text">sempre</strong>{" "}
+                {conflito.mesmaRegra
+                  ? "troca o destino dela"
+                  : "cria uma regra nova, que passa na frente dela"}{" "}
+                — ou você guarda este valor como exceção e o resto continua indo
+                para lá.
               </p>
 
               <p className="mt-2.5 text-xs leading-relaxed text-dim">

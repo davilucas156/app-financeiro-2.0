@@ -3,6 +3,7 @@ import { getTableColumns, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { users, type Usuario } from "@/db/schema";
 import { estaConvidado } from "@/features/autenticacao/allowlist";
+import { ehUnicidadeViolada } from "@/lib/erroDoPostgres";
 
 /**
  * A **única** gravação de usuário do projeto.
@@ -64,7 +65,12 @@ export type DadosUsuario = {
 };
 
 export type ResultadoSalvar =
-  "criado" | "atualizado" | "ignorado_nao_convidado" | "ignorado_sem_email";
+  | "criado"
+  | "atualizado"
+  | "ignorado_nao_convidado"
+  | "ignorado_sem_email"
+  /** O e-mail já é de outra linha, com outro id (T92, D119). */
+  | "ignorado_email_em_uso";
 
 export async function salvarUsuario(dados: DadosUsuario): Promise<{
   resultado: ResultadoSalvar;
@@ -83,32 +89,53 @@ export async function salvarUsuario(dados: DadosUsuario): Promise<{
   // `on conflict (id) do update`: o Clerk reenvia webhook quando não recebe
   // 200 rápido, e a D5 pode gravar a mesma linha antes dele. Entrega
   // duplicada, ou corrida entre os dois caminhos, converge para uma linha só.
-  const [linha] = await getDb()
-    .insert(users)
-    .values({ id: dados.id, email: dados.email, nome: dados.nome })
-    .onConflictDoUpdate({
-      target: users.id,
-      set: {
-        email: dados.email,
-        nome: dados.nome,
-        atualizadoEm: new Date(),
-      },
-    })
-    // `xmax = 0` é como o Postgres deixa distinguir insert de update num
-    // upsert: numa linha recém-inserida o `xmax` é zero.
-    //
-    // A primeira versão comparava `criado_em` com `atualizado_em` e chamava
-    // de "criado" o que caísse dentro de um segundo. Isso classificava errado
-    // toda atualização logo após a criação — que é justamente o caso comum,
-    // porque o webhook costuma chegar segundos depois da D5 já ter gravado.
-    .returning({
-      ...getTableColumns(users),
-      inserido: sql<boolean>`(xmax = 0)`,
-    });
+  let linhas;
+
+  try {
+    linhas = await inserirOuAtualizar(dados.id, dados.email, dados.nome);
+  } catch (erro) {
+    if (!ehUnicidadeViolada(erro)) throw erro;
+
+    /*
+     * O `on conflict` cobre o id; o que sobra de único é o e-mail. Acontece se
+     * a conta for apagada e recriada no Clerk, ou se o banco trocar de
+     * instância. **Não religa pelo e-mail**: e-mail sozinho não dá acesso a
+     * dados financeiros. Religar é manual (D119).
+     */
+    console.error(
+      `[salvar-usuario] o e-mail de ${dados.id} ja pertence a outro id; religar a mao`,
+    );
+    return { resultado: "ignorado_email_em_uso", usuario: null };
+  }
+
+  const [linha] = linhas;
 
   if (!linha) return { resultado: "atualizado", usuario: null };
 
   const { inserido, ...usuario } = linha;
 
   return { resultado: inserido ? "criado" : "atualizado", usuario };
+}
+
+function inserirOuAtualizar(id: string, email: string, nome: string | null) {
+  return (
+    getDb()
+      .insert(users)
+      .values({ id, email, nome })
+      .onConflictDoUpdate({
+        target: users.id,
+        set: { email, nome, atualizadoEm: new Date() },
+      })
+      // `xmax = 0` é como o Postgres deixa distinguir insert de update num
+      // upsert: numa linha recém-inserida o `xmax` é zero.
+      //
+      // A primeira versão comparava `criado_em` com `atualizado_em` e chamava
+      // de "criado" o que caísse dentro de um segundo. Isso classificava errado
+      // toda atualização logo após a criação — que é justamente o caso comum,
+      // porque o webhook costuma chegar segundos depois da D5 já ter gravado.
+      .returning({
+        ...getTableColumns(users),
+        inserido: sql<boolean>`(xmax = 0)`,
+      })
+  );
 }

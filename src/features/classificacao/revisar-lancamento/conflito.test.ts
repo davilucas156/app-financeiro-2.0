@@ -9,7 +9,7 @@ const mercado = {
 } as CategoriaEscolhivel;
 
 const catalogo = new Map([[mercado.id, mercado]]);
-const jaPega = { texto: "uber", categoriaId: "c1" };
+const jaPega = { texto: "uber", categoriaId: "c1", mesmaRegra: true };
 
 describe("acharConflito", () => {
   it("sem regra que pegue, não há conflito", () => {
@@ -24,6 +24,7 @@ describe("acharConflito", () => {
     expect(acharConflito(jaPega, "c2", catalogo)).toEqual({
       texto: "uber",
       categoria: "🛒 Mercado",
+      mesmaRegra: true,
     });
   });
 

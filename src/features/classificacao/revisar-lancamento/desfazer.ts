@@ -23,7 +23,8 @@ export type Sombra = typeof decisionUndo.$inferSelect;
  * `tirado_por_voce_em`. "Trazer de volta" depois de um "Fora do cálculo" também.
  *
  * Sombra sem as duas colunas é anterior a elas: não há com o que comparar, e o
- * "Voltar" segue como sempre foi.
+ * "Voltar" segue como sempre foi. Com uma preenchida e a outra não, o registro
+ * está torto e o "Voltar" recusa (T111).
  */
 export function aindaComoADecisaoDeixou(
   atual: {
@@ -33,7 +34,8 @@ export function aindaComoADecisaoDeixou(
   },
   sombra: Pick<Sombra, "decididoEm" | "statusDepois">,
 ): boolean {
-  if (sombra.decididoEm === null || sombra.statusDepois === null) return true;
+  if (sombra.decididoEm === null && sombra.statusDepois === null) return true;
+  if (sombra.decididoEm === null || sombra.statusDepois === null) return false;
 
   const instante = sombra.decididoEm.getTime();
 
@@ -122,6 +124,11 @@ export function restaurar(sombra: Sombra) {
 
 /** A sombra da última decisão, do jeito que a tela precisa vê-la. */
 export type PodeVoltar = {
+  /**
+   * De qual lançamento o botão está falando. Volta no toque só para o servidor
+   * **conferir** que a sombra ainda é essa (T111), nunca para escolher.
+   */
+  transactionId: string;
   /** A descrição do lançamento que vai reabrir. */
   descricao: string;
   /** Aquela decisão criou uma regra? */
@@ -129,6 +136,25 @@ export type PodeVoltar = {
   /** Quantos irmãos a regra pegou junto. */
   irmaos: number;
 };
+
+/**
+ * A sombra lida com o lançamento vivo → o que o botão recebe, ou `null` quando
+ * o "Voltar" recusaria (T111): botão aceso que só sabe dizer não é pior que
+ * apagado.
+ */
+export function podeVoltar(
+  linha:
+    | (PodeVoltar &
+        Pick<Sombra, "decididoEm" | "statusDepois"> &
+        Parameters<typeof aindaComoADecisaoDeixou>[0])
+    | undefined,
+): PodeVoltar | null {
+  if (!linha || !aindaComoADecisaoDeixou(linha, linha)) return null;
+
+  const { transactionId, descricao, regraCriada, irmaos } = linha;
+
+  return { transactionId, descricao, regraCriada, irmaos };
+}
 
 /**
  * O aviso que aparece **antes** de tocar em "Voltar".
