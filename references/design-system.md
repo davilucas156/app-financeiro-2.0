@@ -86,6 +86,25 @@ outro nome de token; o que não se usa é o **apelido semântico**. `--orange` �
 a única cor que não aparece em lugar nenhum, e continua aqui para o dia em que
 faltar uma cor livre.
 
+### Tema Grafite (spec 21)
+
+Segundo tema escuro, opcional. Referência: grafite `#252B33`, teal `#2A9D8F`,
+cinza gelo `#F4F6F8`. Fonte da verdade: as variáveis `--grafite-*` do
+`globals.css`.
+
+| Token | Hex |
+|---|---|
+| `bg` / `surface` | `#252b33` / `#2a313a` |
+| `card` / `card2` | `#2c333d` / `#333b46` |
+| `border` / `border2` | `#3b4450` / `#4a5462` |
+| `text` / `dim` / `dim2` | `#f4f6f8` / `#c6ced8` / `#667180` |
+| `primary` / `orange` (hover) | `#4fc4b5` / `#6fd3c6` |
+| `red` / `blue` | `#ff8080` / `#7ab0ff` |
+| `pink` / `purple` | `#f27cc0` / `#b9a3fb` |
+
+`green`, `gold` e `cyan` são os do escuro. O teal é mais claro que o da
+referência porque `#2A9D8F` não passa de 4.5 como texto sobre o grafite.
+
 ### Cores dos potes
 
 | Pote | Token | Hex |

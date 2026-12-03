@@ -10,7 +10,7 @@ import { useSistemaClaro } from "@/features/aparencia/tema/useTemaEfetivo";
 import { escolherTema } from "./escolherTema.action";
 
 /**
- * As três opções de aparência (tarefas B2 e C1 da spec 08).
+ * As opções de aparência (tarefas B2 e C1 da spec 08).
  *
  * ## A troca acontece antes da action, não depois
  *

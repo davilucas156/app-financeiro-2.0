@@ -4,6 +4,7 @@ import type { ClerkAppearanceTheme } from "@clerk/nextjs/types";
 import {
   FUNDO_CLARO,
   FUNDO_ESCURO,
+  FUNDO_GRAFITE,
 } from "@/features/aparencia/tema/coresDoSistema";
 import type { TemaEfetivo } from "@/features/aparencia/tema/tema";
 
@@ -22,10 +23,10 @@ import type { TemaEfetivo } from "@/features/aparencia/tema/tema";
  * `rgb(232, 232, 240)`, que e exatamente o `--color-text`.
  *
  * ⚠ **A spec 08 dobrou esta duplicação, e é o preço mais alto que ela paga.**
- * Agora são dois conjuntos de treze cores que precisam acompanhar
+ * Agora são três conjuntos de treze cores (o terceiro é da spec 21) que precisam acompanhar
  * `globals.css` à mão. É também a razão de esta spec ter servidor: sem o
- * Clerk, tema seria CSS e um botão. Ao mudar um token lá, mude os **dois**
- * lados aqui.
+ * Clerk, tema seria CSS e um botão. Ao mudar um token lá, mude o
+ * conjunto correspondente aqui.
  *
  * As **fontes** continuam como `var(...)`: fonte não passa por cálculo, é
  * repassada direto para o CSS.
@@ -98,6 +99,37 @@ const CLARO: ClerkAppearanceTheme = {
   },
 };
 
+const GRAFITE: ClerkAppearanceTheme = {
+  variables: {
+    colorBackground: "#2c333d", // --grafite-card
+    colorForeground: "#f4f6f8", // --grafite-text
+
+    colorPrimary: "#4fc4b5", // --grafite-primary
+    colorPrimaryForeground: FUNDO_GRAFITE, // --grafite-bg (texto sobre o teal)
+
+    colorMuted: "#333b46", // --grafite-card2
+    colorMutedForeground: "#c6ced8", // --grafite-dim
+
+    colorInput: "#333b46", // --grafite-card2
+    colorInputForeground: "#f4f6f8", // --grafite-text
+
+    colorBorder: "#4a5462", // --grafite-border2
+    colorNeutral: "#c6ced8", // --grafite-dim
+
+    colorDanger: "#ff8080", // --grafite-red
+    colorSuccess: "#00e5a0", // --color-green
+    colorWarning: "#ffc94d", // --color-gold
+
+    ...FONTES,
+  },
+};
+
+const APARENCIAS: Record<TemaEfetivo, ClerkAppearanceTheme> = {
+  escuro: ESCURO,
+  claro: CLARO,
+  grafite: GRAFITE,
+};
+
 export function aparenciaClerk(tema: TemaEfetivo): ClerkAppearanceTheme {
-  return tema === "claro" ? CLARO : ESCURO;
+  return APARENCIAS[tema];
 }

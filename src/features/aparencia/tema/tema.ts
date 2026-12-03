@@ -14,12 +14,12 @@ import { escolhaValida } from "@/features/aparencia/preferencia/preferenciaDoApa
  *
  * A validade do cookie e a limpeza do valor foram para
  * `preferencia/preferenciaDoAparelho.ts` quando a segunda preferência do
- * aparelho chegou. ⚠ **O que ficou é o que é decisão deste tema** — os três
+ * aparelho chegou. ⚠ **O que ficou é o que é decisão deste tema** — os
  * valores, o padrão escuro, os rótulos —, e é exatamente o que não caberia num
  * módulo genérico: os parágrafos abaixo não teriam onde morar lá.
  */
 
-export const TEMAS = ["escuro", "claro", "sistema"] as const;
+export const TEMAS = ["escuro", "claro", "grafite", "sistema"] as const;
 
 export type Tema = (typeof TEMAS)[number];
 
@@ -32,7 +32,7 @@ export type Tema = (typeof TEMAS)[number];
  * como valor, e não como cascata: hoje, só o objeto de aparência do Clerk
  * (descoberta 4).
  */
-export type TemaEfetivo = "escuro" | "claro";
+export type TemaEfetivo = "escuro" | "claro" | "grafite";
 
 /**
  * ⚠ **O padrão é escuro, e isso é decisão** (pendência 3 da spec 08).
@@ -48,7 +48,7 @@ export const TEMA_PADRAO: TemaEfetivo = "escuro";
 export const COOKIE_DO_TEMA = "tema";
 
 /**
- * O que veio no cookie → um dos três temas.
+ * O que veio no cookie → um dos temas.
  *
  * ⚠ **O corpo saiu daqui na spec 10, e o significado não.** Quando a segunda
  * preferência do aparelho chegou, a limpeza do cookie passou a ser escrita duas
@@ -67,6 +67,7 @@ export function temaEscolhido(valor: string | undefined | null): Tema {
 export const ROTULOS_DO_TEMA: Record<Tema, { titulo: string; nota: string }> = {
   escuro: { titulo: "Escuro", nota: "O padrão do app." },
   claro: { titulo: "Claro", nota: "Para ler de dia, na rua." },
+  grafite: { titulo: "Grafite", nota: "Escuro suave, com destaque em teal." },
   sistema: {
     titulo: "Seguir o sistema",
     nota: "Acompanha o ajuste do aparelho.",

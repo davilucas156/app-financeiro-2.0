@@ -5,6 +5,7 @@ import { letraAtual } from "@/features/aparencia/letra/letraAtual";
 import {
   FUNDO_CLARO,
   FUNDO_ESCURO,
+  FUNDO_GRAFITE,
 } from "@/features/aparencia/tema/coresDoSistema";
 import { temaAtual } from "@/features/aparencia/tema/temaAtual";
 import { DESCRICAO_DO_APP, NOME_DO_APP } from "@/lib/nomeDoApp";
@@ -83,7 +84,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export async function generateViewport(): Promise<Viewport> {
-  const claro = (await temaAtual()) === "claro";
+  const tema = await temaAtual();
 
   return {
     /*
@@ -91,7 +92,12 @@ export async function generateViewport(): Promise<Viewport> {
      * em uso, para a moldura do sistema desaparecer dentro do app em vez de
      * emoldurá-lo.
      */
-    themeColor: claro ? FUNDO_CLARO : FUNDO_ESCURO,
+    themeColor:
+      tema === "claro"
+        ? FUNDO_CLARO
+        : tema === "grafite"
+          ? FUNDO_GRAFITE
+          : FUNDO_ESCURO,
 
     /*
      * ⚠ **`viewportFit: "cover"` por causa do `black-translucent`.** Com a

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { TEMA_PADRAO, TEMAS, temaEscolhido } from "./tema";
 
-describe("o que veio no cookie vira um dos três temas (A2)", () => {
-  it("os três valores passam", () => {
+describe("o que veio no cookie vira um dos temas (A2)", () => {
+  it("os valores da lista passam", () => {
+    expect(temaEscolhido("grafite")).toBe("grafite");
     expect(temaEscolhido("escuro")).toBe("escuro");
     expect(temaEscolhido("claro")).toBe("claro");
     expect(temaEscolhido("sistema")).toBe("sistema");

@@ -2,8 +2,10 @@ import type { CSSProperties } from "react";
 import { BRANCO } from "./contraste";
 import {
   corParaFundoClaro,
+  corParaPreenchimentoNoGrafite,
   corParaTexto,
   SUPERFICIE_ESCURA_MAIS_CLARA,
+  SUPERFICIE_GRAFITE_MAIS_CLARA,
 } from "./corNoTema";
 
 /**
@@ -50,10 +52,17 @@ export function estiloDoPote(cor: string): CSSProperties {
     "--pote-escuro": cor,
     "--pote-claro": corParaFundoClaro(cor),
     /*
+     * O Grafite (spec 21) também é `dark` para o `light-dark()`, então ele
+     * entra por dentro do argumento escuro: o `globals.css` preenche
+     * `--pote-escuro-do-tema` com este valor, só naquele tema.
+     */
+    "--pote-grafite": corParaPreenchimentoNoGrafite(cor),
+    /*
      * Resolvido **no elemento**, que é onde as duas cores existem. Claro
      * primeiro, escuro depois — é a ordem dos argumentos de `light-dark()`.
      */
-    backgroundColor: "light-dark(var(--pote-claro), var(--pote-escuro))",
+    backgroundColor:
+      "light-dark(var(--pote-claro), var(--pote-escuro-do-tema, var(--pote-escuro)))",
   } as CSSProperties;
 }
 
@@ -81,7 +90,9 @@ export function estiloDoTextoDoPote(cor: string): CSSProperties {
   return {
     "--pote-texto-escuro": corParaTexto(cor, SUPERFICIE_ESCURA_MAIS_CLARA),
     "--pote-texto-claro": corParaTexto(cor, BRANCO),
+    "--pote-texto-grafite": corParaTexto(cor, SUPERFICIE_GRAFITE_MAIS_CLARA),
     /* Claro primeiro, escuro depois — a ordem dos argumentos de `light-dark()`. */
-    color: "light-dark(var(--pote-texto-claro), var(--pote-texto-escuro))",
+    color:
+      "light-dark(var(--pote-texto-claro), var(--pote-texto-escuro-do-tema, var(--pote-texto-escuro)))",
   } as CSSProperties;
 }

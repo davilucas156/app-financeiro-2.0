@@ -355,9 +355,12 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
   fonte padrão.
 - **A cor do pote nos dois temas** — `src/features/aparencia/tema/` — a cor
   vem de `buckets.cor`, no Postgres, e por isso **nenhuma variável de CSS a
-  alcança**. São duas funções, e a diferença entre elas é a régua:
+  alcança**. A diferença entre as funções é a régua:
   - `corParaFundoClaro(hex)` — para **preenchimento** (barra, faixa, bolinha).
     Mira **3**, que é o mínimo do WCAG para uma forma ser percebida.
+  - `corParaPreenchimentoNoGrafite(hex)` — preenchimento no tema Grafite
+    (spec 21). `estiloDoPote` carrega as versões do Grafite, e o `globals.css`
+    as liga no próprio elemento.
   - `corParaTexto(hex, fundo)` — para **letra** (spec 15). Mira **4.5**, e
     recebe o fundo porque no escuro ela precisa clarear e no claro escurecer.
 
@@ -569,7 +572,7 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
   `src/features/classificacao/motor/chaveDaCategoria.ts` — o contrato `pote/categoria`
   entre quem monta o mapa (onboarding, painel, categorias, revisão) e quem o
   consulta (`semente.ts`, `sugestoes.ts`). Não escreva o template à mão.
-- **`FUNDO_ESCURO` / `FUNDO_CLARO`** — `src/features/aparencia/tema/coresDoSistema.ts`
+- **`FUNDO_ESCURO` / `FUNDO_CLARO` / `FUNDO_GRAFITE`** — `src/features/aparencia/tema/coresDoSistema.ts`
   — fundos que não passam pelo CSS (cor da barra, manifesto, Clerk). O teste
   `coresDoSistema.test.ts` lê `globals.css`; `seletoresDoCss.test.ts` confere
   `data-tema` e `data-letra`. **Não confunda com `SUPERFICIE_ESCURA_MAIS_CLARA`**

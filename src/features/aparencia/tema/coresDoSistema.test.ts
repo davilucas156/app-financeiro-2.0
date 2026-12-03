@@ -2,8 +2,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { contraste, emHex, emRgb } from "./contraste";
-import { SUPERFICIE_ESCURA_MAIS_CLARA } from "./corNoTema";
-import { FUNDO_CLARO, FUNDO_ESCURO } from "./coresDoSistema";
+import {
+  SUPERFICIE_ESCURA_MAIS_CLARA,
+  SUPERFICIE_GRAFITE_MAIS_CLARA,
+} from "./corNoTema";
+import { FUNDO_CLARO, FUNDO_ESCURO, FUNDO_GRAFITE } from "./coresDoSistema";
 
 /**
  * Os hex de `coresDoSistema.ts`, conferidos contra a fonte da verdade.
@@ -61,5 +64,43 @@ describe("cores do sistema espelham o globals.css", () => {
     // A régua de contraste da letra do pote (`corNoTema.ts`) mede contra este
     // Rgb; se o CSS clarear o cartão e ele não subir junto, a régua mente.
     expect(valorDe("--color-card2")).toBe(emHex(SUPERFICIE_ESCURA_MAIS_CLARA));
+  });
+});
+
+describe("o tema Grafite (spec 21)", () => {
+  it("FUNDO_GRAFITE é o --grafite-bg", () => {
+    expect(valorDe("--grafite-bg")).toBe(FUNDO_GRAFITE);
+  });
+
+  it("SUPERFICIE_GRAFITE_MAIS_CLARA é o --grafite-card2", () => {
+    expect(valorDe("--grafite-card2")).toBe(
+      emHex(SUPERFICIE_GRAFITE_MAIS_CLARA),
+    );
+  });
+
+  /* Os três últimos não têm versão própria: valem os do escuro. */
+  it.each([
+    "--grafite-text",
+    "--grafite-primary",
+    "--grafite-orange",
+    "--grafite-red",
+    "--grafite-blue",
+    "--grafite-pink",
+    "--grafite-purple",
+    "--color-green",
+    "--color-gold",
+    "--color-cyan",
+  ])("%s se lê sobre a superfície mais clara", (variavel) => {
+    const cor = emRgb(valorDe(variavel) ?? "");
+    expect(cor).not.toBeNull();
+
+    expect(contraste(cor!, SUPERFICIE_GRAFITE_MAIS_CLARA)).toBeGreaterThan(4.5);
+  });
+
+  it("--grafite-dim passa de 7, como o do escuro", () => {
+    const dim = emRgb(valorDe("--grafite-dim") ?? "");
+    expect(dim).not.toBeNull();
+
+    expect(contraste(dim!, SUPERFICIE_GRAFITE_MAIS_CLARA)).toBeGreaterThan(7);
   });
 });

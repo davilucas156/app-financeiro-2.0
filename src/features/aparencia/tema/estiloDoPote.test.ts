@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { BRANCO } from "./contraste";
 import {
   corParaFundoClaro,
+  corParaPreenchimentoNoGrafite,
   corParaTexto,
   SUPERFICIE_ESCURA_MAIS_CLARA,
+  SUPERFICIE_GRAFITE_MAIS_CLARA,
 } from "./corNoTema";
 import { estiloDoPote, estiloDoTextoDoPote } from "./estiloDoPote";
 
@@ -154,6 +156,37 @@ describe("a cor do pote como letra chega ao elemento", () => {
 
     expect(texto["--pote-texto-escuro"]).not.toBe(
       preenchimento["--pote-escuro"],
+    );
+  });
+});
+
+describe("a cor do pote no Grafite (spec 21)", () => {
+  /* `#5a5a70` é o pote Outros: o que some sobre o grafite sem ajuste. */
+  const OUTROS = "#5a5a70";
+
+  it("carrega as versões de preenchimento e de texto", () => {
+    expect(estiloDoPote(OUTROS)).toMatchObject({
+      "--pote-grafite": corParaPreenchimentoNoGrafite(OUTROS),
+    });
+    expect(estiloDoTextoDoPote(OUTROS)).toMatchObject({
+      "--pote-texto-grafite": corParaTexto(
+        OUTROS,
+        SUPERFICIE_GRAFITE_MAIS_CLARA,
+      ),
+    });
+    expect(corParaPreenchimentoNoGrafite(OUTROS)).not.toBe(OUTROS);
+  });
+
+  /*
+   * Fora do Grafite ninguém preenche a variável do tema, e a cor tem de cair na
+   * escura de sempre: o tema Escuro não muda.
+   */
+  it("a variável do tema tem a cor escura como reserva", () => {
+    expect(String(estiloDoPote(OUTROS).backgroundColor)).toContain(
+      "var(--pote-escuro-do-tema, var(--pote-escuro))",
+    );
+    expect(String(estiloDoTextoDoPote(OUTROS).color)).toContain(
+      "var(--pote-texto-escuro-do-tema, var(--pote-texto-escuro))",
     );
   });
 });

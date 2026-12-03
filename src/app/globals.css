@@ -268,6 +268,34 @@
       É o único token cuja regra muda de direção entre os temas.
     */
     --claro-orange: #a83200; /* 5.82 */
+
+    /*
+      ── Grafite (spec 21) ──
+      Um segundo escuro: grafite no fundo, cinza gelo no texto, teal no
+      destaque. Os números são o contraste contra --grafite-card2, a
+      superfície mais clara dele e portanto o pior caso.
+
+      ⚠ **O teal não é o #2a9d8f da referência.** Ele dava 4.29 sobre o
+      fundo e 3.41 sobre o card2. É o mesmo matiz, clareado.
+
+      Verde, dourado e ciano não aparecem: os do escuro já passam aqui.
+    */
+    --grafite-bg: #252b33;
+    --grafite-surface: #2a313a;
+    --grafite-card: #2c333d;
+    --grafite-card2: #333b46;
+    --grafite-border: #3b4450;
+    --grafite-border2: #4a5462;
+    --grafite-text: #f4f6f8; /* 10.45 */
+    --grafite-dim: #c6ced8; /* 7.13 */
+    --grafite-dim2: #667180; /* desabilitado */
+
+    --grafite-primary: #4fc4b5; /* 5.34 */
+    --grafite-orange: #6fd3c6; /* hover do primário: acende */
+    --grafite-red: #ff8080; /* 4.66 */
+    --grafite-blue: #7ab0ff; /* 5.11 */
+    --grafite-pink: #f27cc0; /* 4.54 */
+    --grafite-purple: #b9a3fb; /* 5.23 */
   }
 
   /*
@@ -319,6 +347,44 @@
     --color-pink: var(--claro-pink);
     --color-purple: var(--claro-purple);
     --color-orange: var(--claro-orange);
+  }
+
+  /*
+    Grafite. Sem `color-scheme` aqui: ele continua `dark`, o da raiz.
+  */
+  :root[data-tema="grafite"] {
+    --color-bg: var(--grafite-bg);
+    --color-surface: var(--grafite-surface);
+    --color-card: var(--grafite-card);
+    --color-card2: var(--grafite-card2);
+    --color-border: var(--grafite-border);
+    --color-border2: var(--grafite-border2);
+    --color-text: var(--grafite-text);
+    --color-dim: var(--grafite-dim);
+    --color-dim2: var(--grafite-dim2);
+
+    --color-primary: var(--grafite-primary);
+    --color-orange: var(--grafite-orange);
+    --color-red: var(--grafite-red);
+    --color-blue: var(--grafite-blue);
+    --color-pink: var(--grafite-pink);
+    --color-purple: var(--grafite-purple);
+  }
+
+  /*
+    A cor do pote no Grafite. As do banco foram pensadas para o preto, e
+    sobre o grafite algumas somem.
+
+    ⚠ **A troca é declarada no elemento, e não em `:root`** — é onde
+    `--pote-grafite` existe (ver `estiloDoPote.ts`). Fora do Grafite estas
+    duas regras não casam, e o `var()` cai na cor escura de sempre.
+  */
+  :root[data-tema="grafite"] [style*="--pote-grafite"] {
+    --pote-escuro-do-tema: var(--pote-grafite);
+  }
+
+  :root[data-tema="grafite"] [style*="--pote-texto-grafite"] {
+    --pote-texto-escuro-do-tema: var(--pote-texto-grafite);
   }
 
   /*

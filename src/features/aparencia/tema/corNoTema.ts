@@ -90,6 +90,24 @@ export const CONTRASTE_MINIMO_DE_TEXTO = 4.5;
 export const SUPERFICIE_ESCURA_MAIS_CLARA: Rgb = [0x16, 0x16, 0x1c];
 
 /**
+ * A superfície mais clara do tema Grafite — `--grafite-card2`. É a régua da cor
+ * do pote nele, com o mesmo teste de espelho da irmã acima.
+ */
+export const SUPERFICIE_GRAFITE_MAIS_CLARA: Rgb = [0x33, 0x3b, 0x46];
+
+/**
+ * A cor do pote como preenchimento no Grafite (spec 21). No escuro o hex do
+ * banco vai cru; sobre o grafite o pote Outros dá 1.69 e sumiria.
+ */
+export function corParaPreenchimentoNoGrafite(hex: string): string {
+  return ajustarBrilho(
+    hex,
+    SUPERFICIE_GRAFITE_MAIS_CLARA,
+    CONTRASTE_MINIMO_DE_PREENCHIMENTO,
+  );
+}
+
+/**
  * A cor do pote quando ela vira **texto** (tarefa A2 da spec 15).
  *
  * ## Por que não dá para usar a `corParaFundoClaro`
