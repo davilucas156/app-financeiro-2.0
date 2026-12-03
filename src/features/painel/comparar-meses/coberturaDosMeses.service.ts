@@ -1,9 +1,10 @@
 import "server-only";
 import { and, eq, ne, sql } from "drizzle-orm";
-import { transactions } from "@/db/schema";
+import { buckets, categories, transactions } from "@/db/schema";
 import { getDb } from "@/lib/db";
 import { compararMes } from "@/lib/mes";
 import { porcentagemDaCobertura } from "@/features/painel/somar-o-mes/cobertura";
+import { naoERepasse } from "@/features/painel/somar-o-mes/repasseNoBanco";
 import type { MesComCobertura } from "./comparativo";
 
 /**
@@ -23,11 +24,17 @@ import type { MesComCobertura } from "./comparativo";
  * a divergência apareceria como o painel e a `/comparativo` discordando sobre
  * quantos meses entram na média.
  *
- * ## Sem `join`, e é o ponto
+ * ## Sem `inner join`, e é o ponto
  *
  * A cobertura mede justamente o dinheiro que **não** caiu em pote nenhum. Um
  * `inner join` com `categories` apagaria o denominador — sobrariam só os
  * lançamentos classificados, e a conta daria 100% em todo mês.
+ *
+ * ⚠ **Repasse não conta (D132), nem no numerador nem no denominador**, como na
+ * cobertura do painel. Por isso há dois `left join`: um lançamento sem categoria
+ * continua na conta, e como cada lançamento tem no máximo uma categoria e cada
+ * categoria um pote, nenhuma linha se multiplica. `naoERepasse()` trata o
+ * "sem categoria" como não sendo repasse.
  *
  * ⚠ **`excluido` fica de fora.** Pagamento de fatura é `excluido` desde a spec
  * 02: ele não é gasto, é a transferência que quita os gastos do cartão.
@@ -57,8 +64,14 @@ export async function coberturaDosMeses(
       ), 0)::int`,
     })
     .from(transactions)
+    .leftJoin(categories, eq(categories.id, transactions.categoriaId))
+    .leftJoin(buckets, eq(buckets.id, categories.bucketId))
     .where(
-      and(eq(transactions.userId, userId), ne(transactions.status, "excluido")),
+      and(
+        eq(transactions.userId, userId),
+        ne(transactions.status, "excluido"),
+        naoERepasse(),
+      ),
     )
     .groupBy(transactions.mesReferencia);
 

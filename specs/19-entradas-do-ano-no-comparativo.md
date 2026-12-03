@@ -60,6 +60,9 @@ mar   R$ 3.400,00   R$ 9.600,00   ›
 - ⚠ Em mês com repasse, o valor daqui fica **diferente** do cartão do pote de
   Renda, que continua somando o repasse. O bloco diz isso numa linha:
   _"Só o pote de Renda, sem repasses"_. O painel não muda.
+  **Atualização de 02/12/2026 (D132):** o painel também deixou de somar o
+  repasse (recebido e enviado), então esta diferença acabou; a frase continua
+  verdadeira.
 - Repasse é dinheiro classificado: não conta como "sem categoria" e não gera
   aviso.
 - Lançamento fora da conta (`excluido`) não entra.

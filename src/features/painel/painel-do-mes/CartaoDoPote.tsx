@@ -295,6 +295,14 @@ function DentroDoPote({
               </p>
             )}
 
+            {l.naoConta && (
+              <p className="mt-2 text-3xs leading-relaxed text-dim">
+                ⓘ repasse — o dinheiro só passou por você, então não conta como{" "}
+                {l.direcao === "entrada" ? "entrada" : "saída"} nem entra no
+                total deste pote
+              </p>
+            )}
+
             {l.conferir && (
               <p className="mt-2 text-3xs leading-relaxed text-gold">
                 ⚠ mesmo valor de uma saída deste pote — confira se é reembolso

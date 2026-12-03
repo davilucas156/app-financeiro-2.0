@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   enviadoEmPtBr,
+  fraseDosMeses,
   paraEnvioExibido,
   type LinhaDeImportacao,
 } from "./exibirEnvio";
@@ -13,6 +14,7 @@ const linha = (
   origem: "csv_conta",
   nomeArquivo: "Extrato-02-06-2026-a-02-07-2026-CSV.csv",
   lancamentosImportados: 21,
+  porMes: [{ mes: "2026-06", lancamentos: 21 }],
   ignoradas: [],
   criadoEm: new Date("2026-08-19T00:12:00Z"),
   ...parcial,
@@ -62,6 +64,7 @@ describe("paraEnvioExibido", () => {
       rotuloDeOrigem: "conta",
       nomeArquivo: "Extrato-02-06-2026-a-02-07-2026-CSV.csv",
       lancamentos: 21,
+      porMes: [{ mes: "2026-06", lancamentos: 21 }],
       ignoradas: [],
       enviadoEm: "18/08 às 21h",
     });
@@ -83,5 +86,55 @@ describe("paraEnvioExibido", () => {
     expect(
       paraEnvioExibido(linha({ lancamentosImportados: 0 })).lancamentos,
     ).toBe(0);
+  });
+});
+
+describe("paraEnvioExibido — meses", () => {
+  it("põe os meses em ordem, do mais antigo ao mais novo", () => {
+    const envio = paraEnvioExibido(
+      linha({
+        porMes: [
+          { mes: "2026-09", lancamentos: 60 },
+          { mes: "2026-08", lancamentos: 12 },
+        ],
+      }),
+    );
+
+    expect(envio.porMes.map((p) => p.mes)).toEqual(["2026-08", "2026-09"]);
+  });
+});
+
+describe("fraseDosMeses", () => {
+  it("com um mês só não diz nada: o título da confirmação já basta", () => {
+    expect(fraseDosMeses([{ mes: "2026-06", lancamentos: 21 }])).toBeNull();
+    expect(fraseDosMeses([])).toBeNull();
+  });
+
+  it("dois meses ficam ligados por 'e'", () => {
+    expect(
+      fraseDosMeses([
+        { mes: "2026-09", lancamentos: 60 },
+        { mes: "2026-08", lancamentos: 12 },
+      ]),
+    ).toBe("12 de agosto e 60 de setembro");
+  });
+
+  it("três meses: vírgula, e o último com 'e'", () => {
+    expect(
+      fraseDosMeses([
+        { mes: "2026-10", lancamentos: 8 },
+        { mes: "2026-08", lancamentos: 12 },
+        { mes: "2026-09", lancamentos: 60 },
+      ]),
+    ).toBe("12 de agosto, 60 de setembro e 8 de outubro");
+  });
+
+  it("o ano só aparece no mês que não é do ano do primeiro", () => {
+    expect(
+      fraseDosMeses([
+        { mes: "2026-12", lancamentos: 30 },
+        { mes: "2027-01", lancamentos: 5 },
+      ]),
+    ).toBe("30 de dezembro e 5 de janeiro de 2027");
   });
 });

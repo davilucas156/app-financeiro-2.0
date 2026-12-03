@@ -67,3 +67,17 @@ export function recusar(arquivo: {
 
   return null;
 }
+
+/**
+ * O maior valor de **um lançamento**, em centavos: `2.147.483.647`, o teto do
+ * `integer` do Postgres que guarda `transactions.valor_centavos` (D124).
+ *
+ * Mora aqui, e não no leitor, porque o número é do banco e não do CSV: um valor
+ * acima dele passaria na leitura como lançamento válido e derrubaria o envio
+ * inteiro na hora de gravar, com uma frase que culpa o app. Recusado na leitura,
+ * ele vira uma linha ignorada com o motivo, que a pessoa já sabe ler.
+ *
+ * ⚠ Se a coluna virar `bigint`, este é o número a trocar (e a conferir em
+ * `somarOMes` e nos totais, que somam em `number`).
+ */
+export const TETO_DO_LANCAMENTO_CENTAVOS = 2_147_483_647;

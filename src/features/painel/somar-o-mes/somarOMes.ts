@@ -56,6 +56,13 @@ export type LancamentoDoMes = {
 export type CategoriaComPote = {
   id: string;
   pote: { id: string; tipo: "gasto" | "renda" };
+  /**
+   * É uma categoria de repasse (`categoriaDeRepasse`)? Ausente = não é.
+   *
+   * Quem monta a lista decide, porque só ele conhece os slugs. Os lançamentos
+   * dela ficam no pote e na lista, mas **não entram em nenhum valor** (D132).
+   */
+  repasse?: boolean;
 };
 
 export type SomaDaCategoria = {
@@ -122,6 +129,11 @@ export function somarOMes(
     categorias.map((c) => [c.id, c.pote] as [string, CategoriaComPote["pote"]]),
   );
 
+  // D132: o que o repasse não soma. Ver `repasse.ts`.
+  const categoriasDeRepasse = new Set(
+    categorias.filter((c) => c.repasse === true).map((c) => c.id),
+  );
+
   const potes = new Map<string, SomaDoPote>();
   const categoriasPorPote = new Map<string, Map<string, SomaDaCategoria>>();
 
@@ -141,8 +153,17 @@ export function somarOMes(
 
     contados += 1;
 
-    if (l.direcao === "entrada") entrouCentavos += l.valorCentavos;
-    else saiuCentavos += l.valorCentavos;
+    /*
+     * ⚠ **Repasse (D132) fica na lista e fora das somas**, todas: o "Entrou" e o
+     * "Saiu" do topo, a cobertura e o pote. Sem categoria não é repasse.
+     */
+    const repasse =
+      l.categoriaId !== null && categoriasDeRepasse.has(l.categoriaId);
+
+    if (!repasse) {
+      if (l.direcao === "entrada") entrouCentavos += l.valorCentavos;
+      else saiuCentavos += l.valorCentavos;
+    }
 
     /*
      * Categoria desconhecida vira **não classificado**, e não exceção.
@@ -155,8 +176,13 @@ export function somarOMes(
     const pote = l.categoriaId ? poteDaCategoria.get(l.categoriaId) : undefined;
     if (!pote || !l.categoriaId) continue;
 
-    if (l.direcao === "entrada") entrouClassificadoCentavos += l.valorCentavos;
-    else saiuClassificadoCentavos += l.valorCentavos;
+    if (!repasse) {
+      if (l.direcao === "entrada") {
+        entrouClassificadoCentavos += l.valorCentavos;
+      } else {
+        saiuClassificadoCentavos += l.valorCentavos;
+      }
+    }
 
     const noPote = potes.get(pote.id) ?? {
       poteId: pote.id,
@@ -200,7 +226,7 @@ export function somarOMes(
     const naoAbate = entradaNaoAbate(l, pote.tipo);
 
     for (const alvo of [noPote, naCategoria]) {
-      if (!naoAbate) {
+      if (!naoAbate && !repasse) {
         if (l.direcao === "entrada") alvo.entradaCentavos += l.valorCentavos;
         else alvo.saidaCentavos += l.valorCentavos;
       }

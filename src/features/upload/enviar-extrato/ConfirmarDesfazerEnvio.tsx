@@ -4,7 +4,10 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/Button";
 import { desfazerEnvio } from "@/features/upload/desfazer-envio/desfazerEnvio.action";
 import type { ResultadoDesfazer } from "@/features/upload/desfazer-envio/respostaDoDesfazer";
-import type { EnvioExibido } from "@/features/upload/enviar-extrato/exibirEnvio";
+import {
+  fraseDosMeses,
+  type EnvioExibido,
+} from "@/features/upload/enviar-extrato/exibirEnvio";
 import { erroDoActionState } from "@/lib/erroDoActionState";
 import { rotuloDeMes } from "@/lib/mes";
 import { contar } from "@/lib/plural";
@@ -44,6 +47,8 @@ export function ConfirmarDesfazerEnvio({
   const quantos = contar(envio.lancamentos, "lançamento", "lançamentos");
   const erro = erroDoActionState(resultado);
   const um = envio.lancamentos === 1;
+  // Envio que cruza a virada do mês (D130): apagar leva as linhas de todos.
+  const meses = fraseDosMeses(envio.porMes);
 
   return (
     <form action={agir}>
@@ -64,13 +69,16 @@ export function ConfirmarDesfazerEnvio({
         className="mt-3 rounded-card border border-red/20 bg-red/8 p-4"
       >
         <p className="text-xs font-bold text-red">
-          Apagar {quantos} de {mes}?
+          {meses
+            ? `Apagar ${quantos} de ${envio.porMes.length} meses?`
+            : `Apagar ${quantos} de ${mes}?`}
         </p>
         <p className="mt-1.5 text-xs leading-relaxed text-dim">
           {um ? "Veio" : "Vieram"} de {envio.nomeArquivo}, enviado em{" "}
-          {envio.enviadoEm}. Só {um ? "este some" : "estes somem"} — o que veio
-          de outros arquivos fica. Dá para enviar o mesmo arquivo de novo
-          depois.
+          {envio.enviadoEm}
+          {meses ? ` — ${meses}` : ""}. Só {um ? "este some" : "estes somem"} —
+          o que veio de outros arquivos fica. Dá para enviar o mesmo arquivo de
+          novo depois.
         </p>
 
         <div className="mt-4 flex gap-2">

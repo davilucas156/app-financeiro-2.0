@@ -26,7 +26,11 @@ export type ContagemDaImportacao = {
   classificados: number;
   /** Nenhuma regra bateu: você escolhe a categoria. */
   pendentes: number;
-  /** Pares que se anulam, da spec 02. */
+  /**
+   * Lançamentos que saíram da conta do mês (par que se anula, ou entrada sua
+   * vinda de outra conta sua). **Não pedem decisão**: são gravados como
+   * `excluido` e ficam em "Fora da conta" no painel (D122).
+   */
   pares: number;
   /** Classificados de valor alto: a regra bateu, você confirma (D1). */
   conferir: number;
@@ -38,11 +42,14 @@ export type ContagemDaImportacao = {
  * Quantos lançamentos **esperam por você** em `/revisao`.
  *
  * ⚠ Não é só `pendentes`. A Etapa 2 escreveu "30 classificados · 17 para
- * decidir", mas 17 é só quem não achou regra. Somam-se os pares que se anulam
- * (spec 02) e os de valor alto (D1) — todos os três caem na mesma tela.
+ * decidir", mas 17 é só quem não achou regra. Soma-se o de valor alto (D1):
+ * os dois caem na mesma tela, a `/revisao`.
  *
- * Mostrar 17 e mandar o usuário para uma tela com 23 é mentir por omissão,
- * que é o problema que a D6 da spec 02 acabou de consertar em duas telas.
+ * ⚠ **Os pares que saíram da conta não entram (D122).** Eles são gravados como
+ * `excluido`, e `naFilaDeRevisao` deixa `excluido` de fora: contá-los aqui
+ * mostrava "23 para decidir" e levava a uma `/revisao` com 17, a mentira por
+ * omissão que a D6 da spec 02 já tinha consertado em duas telas. Eles têm o
+ * cartão deles no resumo, com o caminho para "Fora da conta".
  *
  * **Os de valor alto contam duas vezes de propósito:** eles estão em
  * `classificados` e aqui. A sobreposição é real — foram classificados **e**
@@ -50,7 +57,7 @@ export type ContagemDaImportacao = {
  * dois lados e esconder o outro.
  */
 export function paraDecidir(c: ContagemDaImportacao): number {
-  return c.pendentes + c.pares + c.conferir;
+  return c.pendentes + c.conferir;
 }
 
 /** Nada pendente: a tela diz que acabou e **não** oferece link para lugar vazio. */

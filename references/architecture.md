@@ -534,9 +534,19 @@ A credencial vem da Vercel: `npx vercel env pull .env.local`.
 - **Entradas do ano** — `src/features/painel/entradas-do-ano/` (spec 19). Na
   `/comparativo`, **entrada é renda**: o pote do tipo `renda`, menos a categoria
   `repasse-recebido` (`SLUG_DO_REPASSE_RECEBIDO`, com teste contra o
-  `POTES_PADRAO`). ⚠ Não é o "Entrou" do topo do painel, e em mês com repasse
-  também difere do cartão do pote de Renda. A conta pura é
-  `contaDasEntradas.ts`; a consulta, `entradasPorMes.service.ts`.
+  `POTES_PADRAO`). ⚠ Não é o "Entrou" do topo do painel, que soma toda entrada
+  (reembolso, renda extra, o que não tem categoria), menos o repasse. A conta
+  pura é `contaDasEntradas.ts`; a consulta, `entradasPorMes.service.ts`.
+- **Repasse não conta** — `src/features/painel/somar-o-mes/repasse.ts` (D132).
+  As duas categorias padrão de repasse (`renda/repasse-recebido` e
+  `outros-repasses/repasses`, por **slug**, com teste contra o `POTES_PADRAO`)
+  ficam **na lista do pote e fora de toda soma**: "Entrou", "Saiu", total do
+  pote e da categoria, cobertura e comparativo. No TypeScript é
+  `CategoriaComPote.repasse` em `somarOMes`; em SQL, `naoERepasse()`
+  (`repasseNoBanco.ts`), usado por `historicoDosMeses` e
+  `coberturaDosMeses`. **Quem soma dinheiro por categoria precisa passar por uma
+  das duas**, senão o painel e o comparativo discordam. Não confundir com o
+  repasse que se anula sozinho (`excluido`, em "Fora da conta").
 - **Limites de envio** — `src/features/upload/limites.ts` — `EXTENSOES_ACEITAS`
   (`as const`), `ACCEPT_DO_INPUT` (o `accept` do input), `LIMITE_EM_TEXTO` e
   `recusar()`, que devolve a mensagem ou `null`. **Cliente e servidor usam a

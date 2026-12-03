@@ -248,6 +248,42 @@ describe("linha ruim não derruba o arquivo", () => {
     expect(ignoradas[0].motivo).toContain("valor não reconhecido");
   });
 
+  it("valor acima do que cabe no banco é recusado com o motivo (D124)", () => {
+    const { lancamentos, ignoradas } = ler(
+      `${cabecalho}
+02/06/2026;algo;30.000.000,00
+03/06/2026;outro;20,00`,
+    );
+
+    // O outro lançamento do arquivo segue: só a linha ruim fica de fora.
+    expect(lancamentos).toHaveLength(1);
+    expect(ignoradas).toHaveLength(1);
+    expect(ignoradas[0].motivo).toBe(
+      'valor acima de R$ 21.474.836,47: "30.000.000,00"',
+    );
+  });
+
+  it("o teto em si ainda passa, e um centavo a mais não (D124)", () => {
+    const noTeto = ler(`${cabecalho}
+02/06/2026;algo;21.474.836,47`);
+    expect(noTeto.ignoradas).toHaveLength(0);
+    expect(noTeto.lancamentos[0].valorCentavos).toBe(2_147_483_647);
+
+    const acima = ler(`${cabecalho}
+02/06/2026;algo;21.474.836,48`);
+    expect(acima.lancamentos).toHaveLength(0);
+    expect(acima.ignoradas[0].motivo).toContain("valor acima de");
+  });
+
+  it("o teto vale também para saída (valor negativo) (D124)", () => {
+    const { lancamentos, ignoradas } = ler(
+      `${cabecalho}
+02/06/2026;algo;-30.000.000,00`,
+    );
+    expect(lancamentos).toHaveLength(0);
+    expect(ignoradas[0].motivo).toContain("valor acima de");
+  });
+
   it("descrição vazia é contada", () => {
     const { ignoradas } = ler(`${cabecalho}\n02/06/2026;   ;10,00`);
     expect(ignoradas[0].motivo).toBe("descrição vazia");

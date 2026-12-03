@@ -22,8 +22,9 @@ import { transactions } from "@/db/schema";
  * ## Dois tipos de pendência, e os dois pedem decisão
  *
  * - **sem categoria** — nenhuma regra bateu, você escolhe;
- * - **`revisao_pendente`** — par que se anula (spec 02) ou valor alto que uma
- *   regra classificou (D1), e você confirma.
+ * - **`revisao_pendente`** — valor alto que uma regra classificou (D1), e você
+ *   confirma. (O par que se anula já foi `revisao_pendente`; hoje é
+ *   `excluido` e fica em "Fora da conta", fora desta fila — D122.)
  *
  * O excluído fica de fora com cláusula própria porque ele **também** tem
  * categoria nula: sem ela, pagamento de fatura entraria na fila, e ele não pede

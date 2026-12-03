@@ -6,6 +6,8 @@ import {
 } from "@/features/upload/ler-arquivo/dialetos";
 import type { Formato, Papel } from "@/features/upload/ler-arquivo/formatos";
 import type { Reconhecimento } from "@/features/upload/ler-arquivo/reconhecer";
+import { TETO_DO_LANCAMENTO_CENTAVOS } from "@/features/upload/limites";
+import { emReais } from "@/lib/dinheiro";
 
 /**
  * Camada 2 do leitor (tarefa A3): a grade vira lançamentos.
@@ -272,6 +274,14 @@ export function paraLancamentos(
     const centavos = paraCentavos(valorBruto, r.formato.formatoNumero);
     if (centavos === null) {
       ignorar(`valor não reconhecido: "${valorBruto.trim()}"`);
+      return;
+    }
+
+    // D124: acima do `integer` do banco o envio inteiro cairia na gravação.
+    if (Math.abs(centavos) > TETO_DO_LANCAMENTO_CENTAVOS) {
+      ignorar(
+        `valor acima de ${emReais(TETO_DO_LANCAMENTO_CENTAVOS)}: "${valorBruto.trim()}"`,
+      );
       return;
     }
 

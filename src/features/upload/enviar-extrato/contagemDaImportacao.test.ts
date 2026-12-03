@@ -17,8 +17,9 @@ const contagem = (
 });
 
 describe("paraDecidir", () => {
-  it("soma os três tipos de pendência, e não só quem não achou regra", () => {
-    // Os números do mês real do Davi, medidos pela A6 e pela D1.
+  it("soma pendente e valor alto, e não só quem não achou regra", () => {
+    // Os números do mês real do Davi, medidos pela A6 e pela D1. Os 4 que
+    // saíram da conta não entram: a `/revisao` não os mostra (D122).
     const junho = contagem({
       classificados: 30,
       pendentes: 17,
@@ -27,13 +28,16 @@ describe("paraDecidir", () => {
       excluidos: 3,
     });
 
-    expect(paraDecidir(junho)).toBe(23);
+    expect(paraDecidir(junho)).toBe(19);
   });
 
   it("cada tipo entra sozinho", () => {
     expect(paraDecidir(contagem({ pendentes: 5 }))).toBe(5);
-    expect(paraDecidir(contagem({ pares: 4 }))).toBe(4);
     expect(paraDecidir(contagem({ conferir: 2 }))).toBe(2);
+  });
+
+  it("o que saiu da conta **não** entra: a /revisao não o mostra (D122)", () => {
+    expect(paraDecidir(contagem({ pares: 4 }))).toBe(0);
   });
 
   it("excluído **não** entra: pagamento de fatura não pede decisão", () => {
@@ -57,10 +61,9 @@ describe("tudoResolvido", () => {
     );
   });
 
-  it("um par que se anula também impede", () => {
-    expect(tudoResolvido(contagem({ classificados: 40, pares: 1 }))).toBe(
-      false,
-    );
+  it("um par que saiu da conta **não** impede: não há nada esperando em /revisao", () => {
+    // Antes (D122) ele impedia, e o "Decidir agora" levava a uma tela vazia.
+    expect(tudoResolvido(contagem({ classificados: 40, pares: 1 }))).toBe(true);
   });
 
   it("importação vazia não conta como pendência", () => {

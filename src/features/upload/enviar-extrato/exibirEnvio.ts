@@ -1,4 +1,5 @@
 import type { LinhaIgnorada } from "@/features/upload/ler-arquivo/lancamentos";
+import { compararMes, nomeDoMes } from "@/lib/mes";
 import { rotuloDeOrigem, type OrigemDoExtrato } from "@/lib/origem";
 
 /**
@@ -9,12 +10,23 @@ import { rotuloDeOrigem, type OrigemDoExtrato } from "@/lib/origem";
  * `import "server-only"` não carrega fora do Next.
  */
 
+/** Quantos lançamentos de um envio caem em cada mês (D130). */
+export type LancamentosDoMes = { mes: string; lancamentos: number };
+
 export type EnvioExibido = {
   id: string;
   mes: string;
   rotuloDeOrigem: string;
   nomeArquivo: string;
   lancamentos: number;
+  /**
+   * O mesmo total, aberto por mês (D130). Um extrato que cruza a virada do mês
+   * tem linhas de mais de um, e apagar o envio leva **todas**: a confirmação
+   * precisa dizer isso, e não só o mês que rotula o envio.
+   *
+   * Vem do que está nos lançamentos, e não de `imports.mes_referencia`.
+   */
+  porMes: LancamentosDoMes[];
   enviadoEm: string;
   /**
    * As linhas que ficaram de fora, com o **motivo** de cada uma.
@@ -32,6 +44,7 @@ export type LinhaDeImportacao = {
   origem: OrigemDoExtrato;
   nomeArquivo: string;
   lancamentosImportados: number;
+  porMes: LancamentosDoMes[];
   ignoradas: LinhaIgnorada[];
   criadoEm: Date;
 };
@@ -75,7 +88,30 @@ export function paraEnvioExibido(linha: LinhaDeImportacao): EnvioExibido {
     rotuloDeOrigem: rotuloDeOrigem(linha.origem),
     nomeArquivo: linha.nomeArquivo,
     lancamentos: linha.lancamentosImportados,
+    porMes: [...linha.porMes].sort((a, b) => compararMes(a.mes, b.mes)),
     ignoradas: linha.ignoradas,
     enviadoEm: enviadoEmPtBr(linha.criadoEm),
   };
+}
+
+/**
+ * "12 de agosto, 60 de setembro e 8 de outubro" — o que a confirmação do
+ * "Apagar" mostra quando o envio tem mais de um mês (D130).
+ *
+ * Devolve `null` com um mês só (ou nenhum): aí o título da confirmação já diz
+ * tudo, e repetir o mês seria ruído. O ano só aparece nos meses que não são do
+ * mesmo ano do primeiro, como em `nomeDoMes`.
+ */
+export function fraseDosMeses(porMes: LancamentosDoMes[]): string | null {
+  if (porMes.length < 2) return null;
+
+  const ordenado = [...porMes].sort((a, b) => compararMes(a.mes, b.mes));
+  const ano = ordenado[0].mes.split("-")[0];
+  const partes = ordenado.map(
+    (p) => `${p.lancamentos} de ${nomeDoMes(p.mes, ano)}`,
+  );
+
+  return partes.length === 2
+    ? partes.join(" e ")
+    : `${partes.slice(0, -1).join(", ")} e ${partes[partes.length - 1]}`;
 }

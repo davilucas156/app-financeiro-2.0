@@ -22,6 +22,7 @@ import {
   foraDaConta,
   type ForaDaConta,
 } from "@/features/painel/fora-da-conta/foraDaConta";
+import { categoriaDeRepasse } from "@/features/painel/somar-o-mes/repasse";
 import {
   entradaNaoAbate,
   somarOMes,
@@ -239,6 +240,8 @@ export async function dadosDoPainel(
   const paraSomar: CategoriaComPote[] = categoriasDoBanco.map((c) => ({
     id: c.id,
     pote: { id: c.poteId, tipo: c.poteTipo },
+    // D132: o repasse fica na lista e fora de toda soma.
+    repasse: categoriaDeRepasse(c.poteSlug, c.slug),
   }));
 
   const escolhiveis: CategoriaEscolhivel[] = categoriasDoBanco.map((c) => ({
@@ -260,7 +263,12 @@ export async function dadosDoPainel(
 
   const soma = somarOMes(linhas, paraSomar);
   const somaPorPote = new Map(soma.potes.map((p) => [p.poteId, p]));
-  const categoriaPorId = new Map(categoriasDoBanco.map((c) => [c.id, c]));
+  const categoriaPorId = new Map(
+    categoriasDoBanco.map((c) => [
+      c.id,
+      { ...c, repasse: categoriaDeRepasse(c.poteSlug, c.slug) },
+    ]),
+  );
 
   // Um pote por vez, na ordem do banco — inclusive os que não receberam nada
   // **e os que não têm categoria nenhuma**. Pote ausente da tela não é o mesmo
@@ -334,7 +342,13 @@ function listaDoPote(
   linhas: LinhaDoBanco[],
   categoriaPorId: Map<
     string,
-    { nome: string; emoji: string; poteId: string; poteTipo: "gasto" | "renda" }
+    {
+      nome: string;
+      emoji: string;
+      poteId: string;
+      poteTipo: "gasto" | "renda";
+      repasse: boolean;
+    }
   >,
   poteId: string,
 ): LancamentoNoPainel[] {
@@ -352,7 +366,16 @@ function listaDoPote(
    * também a saída correspondente, e o aporte aparecia com um aviso de erro.
    */
   const abate = (l: LinhaDoBanco) => !naoAbate(l, categoriaPorId);
-  const conferir = paresDeValorIdentico(doPote.filter(abate));
+
+  /*
+   * ⚠ **Repasse (D132) também fica fora do "confira"**: não soma, então não há
+   * o que conferir contra a outra metade do par.
+   */
+  const repasse = (l: { categoriaId: string }) =>
+    categoriaPorId.get(l.categoriaId)?.repasse === true;
+  const conferir = paresDeValorIdentico(
+    doPote.filter((l) => abate(l) && !repasse(l)),
+  );
 
   return doPote.map((l) => {
     const categoria = categoriaPorId.get(l.categoriaId);
@@ -370,6 +393,7 @@ function listaDoPote(
       veioDeRegra: l.classificadoPor === "regra",
       conferir: conferir.has(l.id),
       deVoceMesmo: !abate(l),
+      naoConta: repasse(l),
     };
   });
 }

@@ -3,6 +3,7 @@ import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { buckets, categories, transactions } from "@/db/schema";
 import { getDb } from "@/lib/db";
 import { nomeDoTitular } from "@/features/painel/somar-o-mes/nomeDoTitular.service";
+import { naoERepasse } from "@/features/painel/somar-o-mes/repasseNoBanco";
 import { entradaNaoAbate } from "@/features/painel/somar-o-mes/somarOMes";
 import { ehEntradaDeTransferenciaPropria } from "@/features/upload/ler-arquivo/transferenciaPropria";
 import { coberturaDosMeses } from "./coberturaDosMeses.service";
@@ -39,6 +40,10 @@ import type { MesNoHistorico } from "./comparativo";
  * ⚠ **O total do pote é saída menos entrada**, como o `orientar` do
  * `somarOMes`: um reembolso dentro do pote abate o gasto dele. Somar só as
  * saídas faria o comparativo mostrar um pico onde houve compra e devolução.
+ *
+ * ⚠ **Repasse não conta (D132).** As categorias de repasse ficam fora das duas
+ * consultas por `naoERepasse()`: o painel as deixa na lista e fora da soma, e o
+ * comparativo tem de dar o mesmo número para o mesmo pote.
  */
 
 /**
@@ -75,6 +80,7 @@ export async function historicoDosMeses(
           eq(transactions.userId, userId),
           ne(transactions.status, "excluido"),
           eq(buckets.tipo, "gasto"),
+          naoERepasse(),
         ),
       )
       .groupBy(transactions.mesReferencia, buckets.id),
@@ -120,6 +126,7 @@ export async function historicoDosMeses(
           ne(transactions.status, "excluido"),
           eq(buckets.tipo, "gasto"),
           eq(transactions.direcao, "entrada"),
+          naoERepasse(),
         ),
       ),
 

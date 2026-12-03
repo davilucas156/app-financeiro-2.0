@@ -19,8 +19,9 @@ import {
  * ⚠ **`excluido` fica de fora**, como em toda soma do app.
  *
  * **A conta da renda é a do pote no painel** — entrada soma, saída abate —,
- * menos o repasse recebido. A regra de "entrada sua não abate" do
- * `somarOMes` não aparece aqui porque só vale para pote de gasto.
+ * e o repasse recebido fica de fora aqui **e** no painel (D132; antes o painel
+ * o somava). A regra de "entrada sua não abate" do `somarOMes` não aparece aqui
+ * porque só vale para pote de gasto.
  */
 export async function entradasPorMes(
   userId: string,

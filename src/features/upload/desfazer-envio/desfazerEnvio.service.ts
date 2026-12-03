@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { imports, transactions } from "@/db/schema";
 import { getDb } from "@/lib/db";
+import { devolverRepassesOrfaos } from "./devolverRepassesOrfaos.service";
 import {
   recusaDoImportId,
   resultadoDoDesfazer,
@@ -63,11 +64,18 @@ export async function desfazerImportacao(
           eq(transactions.userId, userId),
         ),
       )
-      .returning({ id: transactions.id });
+      .returning({ id: transactions.id, impressao: transactions.impressao });
 
     await tx
       .delete(imports)
       .where(and(eq(imports.id, importId), eq(imports.userId, userId)));
+
+    // D123: o outro lado de um repasse não fica apontando para o que sumiu.
+    await devolverRepassesOrfaos(
+      tx,
+      userId,
+      apagados.map((l) => l.impressao),
+    );
 
     return resultadoDoDesfazer(envio, apagados.length);
   });

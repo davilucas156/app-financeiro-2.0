@@ -5,7 +5,8 @@ import { compararMes } from "@/lib/mes";
  *
  * **Entrada aqui é renda:** o que está no pote do tipo `renda`, menos o repasse
  * recebido — decisão do Davi. Não é o "Entrou" do topo do painel, que soma toda
- * entrada do mês.
+ * entrada do mês (reembolso, renda extra, o que não tem categoria), menos o
+ * repasse, que desde a D132 também não conta lá.
  *
  * Pura, sem `server-only`, para o Vitest alcançar.
  */

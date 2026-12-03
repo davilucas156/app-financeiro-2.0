@@ -49,6 +49,12 @@ export type LancamentoNoPainel = {
    * senão a soma parece não fechar com a lista.
    */
   deVoceMesmo: boolean;
+  /**
+   * Está numa categoria de repasse (D132): fica na lista, mas **não entra em
+   * nenhum valor** — nem no total do pote, nem no "Entrou" e no "Saiu". A tela
+   * diz isso, senão a soma parece não fechar com a lista.
+   */
+  naoConta: boolean;
 };
 
 export type PoteNoPainel = {

@@ -1,9 +1,10 @@
 import "server-only";
-import { desc, eq } from "drizzle-orm";
-import { imports } from "@/db/schema";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { imports, transactions } from "@/db/schema";
 import {
   paraEnvioExibido,
   type EnvioExibido,
+  type LancamentosDoMes,
 } from "@/features/upload/enviar-extrato/exibirEnvio";
 import { getDb } from "@/lib/db";
 
@@ -52,5 +53,40 @@ export async function listarImportacoes(
     )
     .limit(TETO);
 
-  return linhas.map(paraEnvioExibido);
+  if (linhas.length === 0) return [];
+
+  /**
+   * Quantos lançamentos de cada envio caem em cada mês (D130): é o que a
+   * confirmação do "Apagar" mostra, porque apagar um envio leva as linhas de
+   * **todos** os meses dele. Uma consulta só para a lista inteira, com `userId`
+   * no `where` como em toda leitura daqui.
+   */
+  const porEnvio = await getDb()
+    .select({
+      importId: transactions.importId,
+      mes: transactions.mesReferencia,
+      lancamentos: sql<number>`count(*)::int`,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        inArray(
+          transactions.importId,
+          linhas.map((l) => l.id),
+        ),
+      ),
+    )
+    .groupBy(transactions.importId, transactions.mesReferencia);
+
+  const meses = new Map<string, LancamentosDoMes[]>();
+  for (const p of porEnvio) {
+    const lista = meses.get(p.importId) ?? [];
+    lista.push({ mes: p.mes, lancamentos: p.lancamentos });
+    meses.set(p.importId, lista);
+  }
+
+  return linhas.map((l) =>
+    paraEnvioExibido({ ...l, porMes: meses.get(l.id) ?? [] }),
+  );
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { imports, transactions } from "@/db/schema";
+import { devolverRepassesOrfaos } from "@/features/upload/desfazer-envio/devolverRepassesOrfaos.service";
 import { getDb } from "@/lib/db";
 import { formatoDeMesValido } from "@/lib/mes";
 import { osMesmosEnvios } from "./oQueSaiDoMes";
@@ -123,7 +124,10 @@ function apagar(
           inArray(transactions.importId, doMes),
         ),
       )
-      .returning({ importId: transactions.importId });
+      .returning({
+        importId: transactions.importId,
+        impressao: transactions.impressao,
+      });
 
     /*
      * ⚠ **Zero é mês que já saiu** — ou palpite de URL — e é recusa, para a tela
@@ -145,6 +149,17 @@ function apagar(
       .delete(imports)
       .where(and(eq(imports.userId, userId), inArray(imports.id, ids)))
       .returning({ id: imports.id });
+
+    /*
+     * D123: um repasse que atravessa o mês deixa o outro lado `excluido`,
+     * apontando para o que acabou de sair. Ele volta para a `/revisao`, e não
+     * fica de fora da conta quando o arquivo corrigido for reenviado.
+     */
+    await devolverRepassesOrfaos(
+      tx,
+      userId,
+      apagados.map((linha) => linha.impressao),
+    );
 
     return {
       ok: true as const,

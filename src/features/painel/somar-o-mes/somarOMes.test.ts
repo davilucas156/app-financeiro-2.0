@@ -391,3 +391,92 @@ describe("o dinheiro classificado, para a cobertura da A2", () => {
     expect(soma.saiuCentavos).toBe(10_000);
   });
 });
+
+describe("repasse não conta como entrada nem como saída (D132)", () => {
+  const POTE_REPASSES = { id: "pote-repasses", tipo: "gasto" as const };
+  const categorias: CategoriaComPote[] = [
+    ...CATEGORIAS,
+    { id: "cat-repasses", pote: POTE_REPASSES, repasse: true },
+    { id: "cat-avulsos", pote: POTE_REPASSES },
+    { id: "cat-repasse-recebido", pote: RENDA, repasse: true },
+  ];
+
+  it("a saída de repasse sai do 'Saiu', do pote e da cobertura, mas fica na lista", () => {
+    const soma = somarOMes(
+      [
+        l({ categoriaId: "cat-comida", valorCentavos: 5_000 }),
+        l({ categoriaId: "cat-repasses", valorCentavos: 30_000 }),
+      ],
+      categorias,
+    );
+
+    expect(soma.saiuCentavos).toBe(5_000);
+    expect(soma.saiuClassificadoCentavos).toBe(5_000);
+
+    const repasses = pote(soma, "pote-repasses");
+    expect(repasses?.totalCentavos).toBe(0);
+    expect(repasses?.saidaCentavos).toBe(0);
+    // Está na lista: uma contagem menor que a lista seria outra mentira.
+    expect(repasses?.lancamentos).toBe(1);
+    expect(repasses?.categorias[0].lancamentos).toBe(1);
+    expect(repasses?.categorias[0].totalCentavos).toBe(0);
+  });
+
+  it("a entrada de repasse recebido não soma na Renda nem no 'Entrou'", () => {
+    const soma = somarOMes(
+      [
+        l({
+          categoriaId: "cat-salario",
+          direcao: "entrada",
+          valorCentavos: 300_000,
+        }),
+        l({
+          categoriaId: "cat-repasse-recebido",
+          direcao: "entrada",
+          valorCentavos: 30_000,
+        }),
+      ],
+      categorias,
+    );
+
+    expect(soma.entrouCentavos).toBe(300_000);
+    expect(soma.entrouClassificadoCentavos).toBe(300_000);
+    expect(pote(soma, "pote-renda")?.totalCentavos).toBe(300_000);
+    expect(pote(soma, "pote-renda")?.lancamentos).toBe(2);
+    expect(soma.diferencaCentavos).toBe(300_000);
+  });
+
+  it("o resto do mesmo pote segue contando", () => {
+    const soma = somarOMes(
+      [
+        l({ categoriaId: "cat-avulsos", valorCentavos: 7_000 }),
+        l({ categoriaId: "cat-repasses", valorCentavos: 30_000 }),
+      ],
+      categorias,
+    );
+
+    expect(pote(soma, "pote-repasses")?.totalCentavos).toBe(7_000);
+    expect(soma.saiuCentavos).toBe(7_000);
+  });
+
+  it("sem categoria não é repasse: continua no 'Saiu' e fora do classificado", () => {
+    const soma = somarOMes(
+      [l({ categoriaId: null, valorCentavos: 4_000 })],
+      categorias,
+    );
+
+    expect(soma.saiuCentavos).toBe(4_000);
+    expect(soma.saiuClassificadoCentavos).toBe(0);
+  });
+
+  it("sem a marca, a mesma categoria conta como antes", () => {
+    const semMarca = categorias.map((c) => ({ ...c, repasse: undefined }));
+    const soma = somarOMes(
+      [l({ categoriaId: "cat-repasses", valorCentavos: 30_000 })],
+      semMarca,
+    );
+
+    expect(soma.saiuCentavos).toBe(30_000);
+    expect(pote(soma, "pote-repasses")?.totalCentavos).toBe(30_000);
+  });
+});
